@@ -168,6 +168,7 @@ class MainWindow(QMainWindow):
     # --- tema ---
     def _recolor(self, *_) -> None:
         self.settings_button.setIcon(QIcon(svg_pixmap("gear", 18)))
+        self.history_button.setIcon(QIcon(svg_pixmap("clock", 18)))
         self.theme_button.setIcon(QIcon(svg_pixmap("moon" if current_mode() == "dark" else "sun", 18)))
         self.share_button.setIcon(QIcon(svg_pixmap("send", 16, COLORS["on_accent"])))
         self._update_chip()
@@ -205,6 +206,12 @@ class MainWindow(QMainWindow):
         self.settings_button.setToolTip("Ayarlar")
         self.settings_button.setCursor(Qt.PointingHandCursor)
         self.settings_button.clicked.connect(self._open_settings)
+        self.history_button = QToolButton()
+        self.history_button.setObjectName("iconButton")
+        self.history_button.setToolTip("Geçmiş")
+        self.history_button.setCursor(Qt.PointingHandCursor)
+        self.history_button.clicked.connect(self.open_history)
+        self._history_dialog = None
         self._update_chip()
 
         self.theme_button = QToolButton()
@@ -230,6 +237,7 @@ class MainWindow(QMainWindow):
         header.addLayout(texts)
         header.addStretch(1)
         header.addWidget(self.connection_chip)
+        header.addWidget(self.history_button)
         header.addWidget(self.theme_button)
         header.addWidget(self.settings_button)
         return header
@@ -420,6 +428,18 @@ class MainWindow(QMainWindow):
         """Arka plandaki geçmiş kayıtlarının bitmesini bekler ve sonuçlarını işler."""
         self._pool.waitForDone(ms)
         QApplication.processEvents()
+
+    # --- geçmiş ---
+    def open_history(self):
+        from .history_dialog import HistoryDialog
+        if self._history_dialog is None:
+            self._history_dialog = HistoryDialog(self.history, self)
+        else:
+            self._history_dialog.refresh()
+        self._history_dialog.show()
+        self._history_dialog.raise_()
+        self._history_dialog.activateWindow()
+        return self._history_dialog
 
     # --- içerik ---
     def has_draft(self) -> bool:
