@@ -122,3 +122,70 @@ def test_errors_never_contain_api_key(tmp_path):
         with pytest.raises(WindsorError) as e:
             c.create_post(["https://x/1.jpg"], "c")
         assert "SECRETKEY" not in str(e.value)
+
+
+@responses.activate
+def test_upload_link_repeated_in_result_text_counts_once(client, tmp_path):
+    a = tmp_path / "a.jpg"
+    a.write_bytes(b"A")
+    responses.post(
+        ACTIONS_URL,
+        json={
+            "result": "Uploaded 1 image for Instagram: https://w/a.jpg",
+            "data": {"urls": ["https://w/a.jpg"]},
+        },
+    )
+    assert client.upload_images([a]) == ["https://w/a.jpg"]
+
+
+@responses.activate
+def test_upload_prefers_data_over_result_text(client, tmp_path):
+    a = tmp_path / "a.jpg"
+    a.write_bytes(b"A")
+    responses.post(
+        ACTIONS_URL,
+        json={
+            "result": "Uploaded. See https://windsor.ai/documentation/x",
+            "data": {"links": [{"url": "https://w/a.jpg"}]},
+        },
+    )
+    assert client.upload_images([a]) == ["https://w/a.jpg"]
+
+
+@responses.activate
+def test_upload_sends_empty_params_field(client, tmp_path):
+    a = tmp_path / "a.jpg"
+    a.write_bytes(b"A")
+    responses.post(ACTIONS_URL, json={"data": {"url": "https://w/a.jpg"}})
+    client.upload_images([a])
+    body = responses.calls[0].request.body
+    assert b'name="params"' in body and b"{}" in body
+
+
+@responses.activate
+def test_upload_same_link_under_two_keys_counts_once(client, tmp_path):
+    a = tmp_path / "a.jpg"
+    a.write_bytes(b"A")
+    responses.post(ACTIONS_URL, json={"result": "ok", "data": {"urls": ["https://w/a.jpg"], "links": ["https://w/a.jpg"]}})
+    assert client.upload_images([a]) == ["https://w/a.jpg"]
+
+
+@responses.activate
+def test_upload_prefers_url_key_over_other_links(client, tmp_path):
+    a = tmp_path / "a.jpg"
+    a.write_bytes(b"A")
+    responses.post(
+        ACTIONS_URL,
+        json={"result": "ok", "data": {"files": [{"url": "https://w/a.jpg", "preview": "https://w/a-thumb.jpg"}]}},
+    )
+    assert client.upload_images([a]) == ["https://w/a.jpg"]
+
+
+@responses.activate
+def test_upload_ambiguous_error_shows_response(client, tmp_path):
+    a = tmp_path / "a.jpg"
+    a.write_bytes(b"A")
+    responses.post(ACTIONS_URL, json={"data": {"first": "https://w/1.jpg", "second": "https://w/2.jpg"}})
+    with pytest.raises(WindsorError) as e:
+        client.upload_images([a])
+    assert "second" in str(e.value)

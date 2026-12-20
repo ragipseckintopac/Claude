@@ -1,14 +1,13 @@
 """Windsor.ai Instagram işlemleri için küçük istemci.
 
-DOĞRULANMADI: upload_image'ın REST üzerinden dosya kabul biçimi ve yanıt
-şekli Windsor dokümanından teyit edilemedi. Varsayım: multipart/form-data,
-`action` ve `account` form alanları, her dosya `file` alanında (Windsor'un
-kendi yükleme sayfası da `file` alanını kullanıyor). Yanıttaki bağlantılar
-JSON içinde nerede olursa olsun sırayla toplanır. Bu varsayım yalnızca
-_upload_request() ve _parse_upload_urls() içinde yaşar.
+İstek biçimi Windsor dokümanından doğrulandı (upload_image): multipart/form-data,
+`account`, `action`, `params={}` form alanları, dosya tekrarlanabilir `file`
+alanında. Başarılı yanıt {"result": "...", "data": {...}}; data'nın içi
+belgelenmemiş, bu yüzden bağlantılar _parse_upload_urls() içinde esnek okunur.
 """
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from typing import Any
 
@@ -41,21 +40,41 @@ def _server_message(resp: requests.Response) -> str:
     return str(data)[:300]
 
 
-def _collect_urls(node: Any, out: list[str]) -> None:
+LINK_KEYS = {"url", "urls", "link", "links", "image_url", "image_urls"}
+
+
+def _collect_urls(node: Any, out: list[tuple[str, str]], key: str = "") -> None:
+    """(anahtar, bağlantı) çiftlerini sırayla toplar; listeler üst anahtarı korur."""
     if isinstance(node, str):
         if node.startswith(("http://", "https://")):
-            out.append(node)
+            out.append((key, node))
     elif isinstance(node, dict):
-        for value in node.values():
-            _collect_urls(value, out)
+        for k, value in node.items():
+            _collect_urls(value, out, str(k).lower())
     elif isinstance(node, list):
         for value in node:
-            _collect_urls(value, out)
+            _collect_urls(value, out, key)
+
+
+def _unique(urls: list[str]) -> list[str]:
+    return list(dict.fromkeys(urls))
 
 
 def _parse_upload_urls(data: Any) -> list[str]:
-    urls: list[str] = []
-    _collect_urls(data, urls)
+    """Windsor yanıtından görsel bağlantılarını çıkarır.
+
+    Belgelenen biçim: {"result": "<açıklama>", "data": {...}}. data'nın içi
+    belgelenmemiş; bu yüzden aynı bağlantı tekrarları tek sayılır ve birden
+    çok farklı bağlantı varsa url/link adlı alanlardakiler tercih edilir.
+    """
+    source = data.get("data", data) if isinstance(data, dict) else data
+    pairs: list[tuple[str, str]] = []
+    _collect_urls(source, pairs)
+    urls = _unique([u for _, u in pairs])
+    if len(urls) > 1:
+        preferred = _unique([u for k, u in pairs if k in LINK_KEYS])
+        if preferred:
+            urls = preferred
     return urls
 
 
@@ -116,7 +135,7 @@ class WindsorClient:
         try:
             files = [("file", (Path(p).name, h, "image/jpeg")) for p, h in zip(paths, handles)]
             return self._send(
-                data={"action": "upload_image", "account": self.account_id},
+                data={"action": "upload_image", "account": self.account_id, "params": "{}"},
                 files=files,
             )
         finally:
@@ -128,10 +147,13 @@ class WindsorClient:
         # dosya da çok dosya da kabul etse çalışır.
         urls: list[str] = []
         for path in paths:
-            found = _parse_upload_urls(self._upload_request([path]))
+            response = self._upload_request([path])
+            found = _parse_upload_urls(response)
             if len(found) != 1:
+                raw = self._redact(json.dumps(response, ensure_ascii=False))[:600]
                 raise WindsorError(
-                    f"'{Path(path).name}' yüklenemedi: Windsor {len(found)} bağlantı döndürdü."
+                    f"'{Path(path).name}' yüklenemedi: Windsor {len(found)} bağlantı döndürdü. "
+                    f"Windsor yanıtı: {raw}"
                 )
             urls.append(found[0])
         return urls
