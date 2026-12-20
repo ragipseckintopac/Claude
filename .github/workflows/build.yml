@@ -1,0 +1,51 @@
+name: Program dosyalarını oluştur
+
+on:
+  push:
+    branches: [claude/serene-wozniak-i51tm9]
+  workflow_dispatch:
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            name: InstagramPaylas-Windows
+          - os: macos-latest
+            name: InstagramPaylas-Mac
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Bağımlılıkları kur
+        run: pip install -r requirements-dev.txt
+
+      - name: Testleri çalıştır
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: pytest -q
+
+      - name: Windows programını oluştur
+        if: runner.os == 'Windows'
+        run: pyinstaller --noconfirm --noconsole --onefile --name InstagramPaylas -p . instapaylas/__main__.py
+
+      - name: Mac uygulamasını oluştur
+        if: runner.os == 'macOS'
+        run: |
+          pyinstaller --noconfirm --windowed --name InstagramPaylas -p . instapaylas/__main__.py
+          cd dist && ditto -c -k --keepParent InstagramPaylas.app InstagramPaylas-Mac.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          path: |
+            dist/InstagramPaylas.exe
+            dist/InstagramPaylas-Mac.zip
+          if-no-files-found: error
+          retention-days: 90
