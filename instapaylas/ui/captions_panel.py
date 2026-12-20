@@ -141,7 +141,7 @@ class CaptionsPanel(QFrame):
         super().__init__(parent)
         self.store = store
         self._current_text = current_text
-        self.setFixedHeight(220)
+        self.setMinimumWidth(300)
         self.search_edit = QLineEdit()
         self.search_edit.setPlaceholderText("Kayıtlı açıklamalarda ara…")
         self.search_edit.setClearButtonEnabled(True)

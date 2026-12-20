@@ -29,6 +29,7 @@ from ..history import HistoryStore
 from ..publisher import MAX_CAPTION, MAX_IMAGES, PublishError, publish, validate
 from ..windsor import WindsorClient
 from . import captions_panel as cp
+from . import motion
 from .imageutil import count_hashtags, tr_upper
 from .settings_dialog import SettingsDialog
 from .theme import COLORS, apply_theme, current_mode, theme_notifier
@@ -181,7 +182,7 @@ class MainWindow(QMainWindow):
         action = self.findChild(QAction, f"theme_{mode}")
         if action:
             action.setChecked(True)
-        apply_theme(QApplication.instance(), mode)
+        motion.crossfade(self, lambda: apply_theme(QApplication.instance(), mode))
 
     # --- düzen ---
     def _build_header(self) -> QHBoxLayout:
@@ -285,11 +286,15 @@ class MainWindow(QMainWindow):
         )
         self.captions_panel.chosen.connect(self._choose_caption)
         self.captions_panel.hide()
-        caption.addWidget(self.captions_panel)
         self.caption_edit = QPlainTextEdit()
         self.caption_edit.setPlaceholderText("Gönderi açıklamasını yaz…")
+        self.caption_edit.setMinimumHeight(96)
         self.caption_edit.textChanged.connect(self._caption_changed)
-        caption.addWidget(self.caption_edit, 1)
+        split = QHBoxLayout()
+        split.setSpacing(14)
+        split.addWidget(self.captions_panel, 1)
+        split.addWidget(self.caption_edit, 1)
+        caption.addLayout(split, 1)
         self.hashtag_label = QLabel()
         self.hashtag_label.setObjectName("muted")
         self.counter_label = QLabel()
@@ -399,6 +404,7 @@ class MainWindow(QMainWindow):
         if on and not self._busy:
             self.captions_panel.refresh()
             self.captions_panel.show()
+            motion.fade_in(self.captions_panel)
         else:
             self.captions_panel.hide()
 
@@ -436,7 +442,10 @@ class MainWindow(QMainWindow):
             self._history_dialog = HistoryDialog(self.history, self)
         else:
             self._history_dialog.refresh()
+        first_show = not self._history_dialog.isVisible()
         self._history_dialog.show()
+        if first_show:
+            motion.fade_in(self._history_dialog.content)
         self._history_dialog.raise_()
         self._history_dialog.activateWindow()
         return self._history_dialog

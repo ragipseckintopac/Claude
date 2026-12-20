@@ -36,6 +36,32 @@ Uygulama fotoğrafları otomatik olarak Instagram'ın istediği biçime getirir:
 yönünü düzeltir, 8 MB altına indirir; oranı 4:5 ile 1.91:1 dışında kalanlara kırpmadan
 beyaz kenar ekler.
 
+## Kayıtlı açıklamalar
+
+Açıklama kartındaki **Kayıtlı açıklamalar** düğmesi, açıklama kutusunun yanında bir liste açar.
+
+- Listeden bir açıklamaya tıklarsan açıklama kutuya gelir. Kutu doluysa program önce sorar: "Değiştir", "Sona ekle" ya da "Vazgeç".
+- **+ Yeni** ile yeni açıklama eklersin. Bir satırın üzerine gelince düzenleme (kalem) ve silme (çöp) simgeleri çıkar.
+- Başarıyla paylaşılan açıklama, listede yoksa kendiliğinden listeye eklenir.
+
+## Geçmiş
+
+Üstteki saat simgesi, bu programla yaptığın paylaşımları küçük resimleriyle gösterir.
+
+- **Hemen paylaş:** Onay sorar, sonra aynı gönderiyi hemen paylaşır. Ana ekrandaki yarım işine dokunmaz.
+- **Düzenle ve paylaş:** Görselleri ve açıklamayı ana ekrana getirir. Değiştirip normal **Paylaş** ile paylaşırsın.
+- **⋯ → Sil:** Kaydı ve görsellerinin kopyasını siler.
+
+Görsellerin bir kopyası saklandığı için, orijinal dosyayı silsen bile tekrar paylaşabilirsin.
+
+## Gece / gündüz modu
+
+Üstteki güneş/ay simgesinden **Gündüz**, **Gece** ya da **Sistemle aynı** seçilir. Seçimin hatırlanır.
+
+## Veriler nerede?
+
+Ayarlar, kayıtlı açıklamalar, geçmiş ve görsel kopyaları senin bilgisayarında `~/.instapaylas/` klasöründe durur. Windows'ta bu klasör `C:\Users\<ad>\.instapaylas` olur.
+
 ## Sınırlar
 
 - Gönderi başına 1–10 görsel, açıklama en fazla 2200 karakter.

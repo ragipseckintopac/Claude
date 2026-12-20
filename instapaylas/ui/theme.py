@@ -132,11 +132,18 @@ QPlainTextEdit:focus {{ border-color: {c['dash']}; }}
 #stepLine {{ background: {c['line']}; }}
 QScrollArea {{ background: transparent; border: none; }}
 QScrollArea > QWidget > QWidget {{ background: transparent; }}
-QListWidget {{ background: {c['soft']}; border: 1px solid {c['line']}; border-radius: 12px; padding: 4px;
+QListWidget {{ background: {c['card']}; border: 1px solid {c['dash']}; border-radius: 12px; padding: 4px;
                outline: none; }}
 QListWidget::item {{ border-radius: 10px; padding: 8px; margin: 2px; }}
 QListWidget::item:hover {{ background: {c['accent_soft']}; }}
 QListWidget::item:selected {{ background: {c['accent_soft']}; color: {c['ink']}; }}
+QScrollBar:vertical {{ background: transparent; width: 10px; margin: 2px; }}
+QScrollBar::handle:vertical {{ background: {c['dash']}; border-radius: 4px; min-height: 30px; }}
+QScrollBar::handle:vertical:hover {{ background: {c['muted']}; }}
+QScrollBar:horizontal {{ background: transparent; height: 10px; margin: 2px; }}
+QScrollBar::handle:horizontal {{ background: {c['dash']}; border-radius: 4px; min-width: 30px; }}
+QScrollBar::add-line, QScrollBar::sub-line {{ width: 0; height: 0; }}
+QScrollBar::add-page, QScrollBar::sub-page {{ background: transparent; }}
 QLineEdit {{ background: {c['soft']}; border: 1px solid {c['line']}; border-radius: 10px; padding: 7px; }}
 QLineEdit:focus {{ border-color: {c['dash']}; }}
 QMenu {{ background: {c['card']}; border: 1px solid {c['line']}; border-radius: 10px; padding: 6px; }}

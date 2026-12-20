@@ -146,7 +146,8 @@ class HistoryRow(QFrame):
 
         self.thumb = QLabel()
         self.thumb.setFixedSize(THUMB_W, THUMB_H)
-        self.thumb.setStyleSheet("border-radius: 10px; background: transparent;")
+        self.thumb.setObjectName("historyThumb")
+        self.thumb.setStyleSheet("QLabel#historyThumb { background: transparent; }")
         if paths and paths[0].is_file():
             pix = _thumb(paths[0], dpr=self.devicePixelRatioF())
             if pix is not None:
@@ -168,9 +169,12 @@ class HistoryRow(QFrame):
         self.missing_label = QLabel("Görseller bulunamadı")
         self.missing_label.setObjectName("warning")
         self.missing_label.setVisible(self.missing)
+        top = QHBoxLayout()
+        top.addWidget(when, 1)
+        top.addWidget(self.more_button_placeholder())
         texts = QVBoxLayout()
         texts.setSpacing(4)
-        texts.addWidget(when)
+        texts.addLayout(top)
         texts.addWidget(self.caption_label)
         texts.addWidget(post)
         texts.addWidget(self.missing_label)
@@ -193,14 +197,12 @@ class HistoryRow(QFrame):
         self.share_now_button.clicked.connect(lambda: dialog.share_now(entry))
         self.edit_button.clicked.connect(lambda: dialog.edit(entry))
         self.delete_action.triggered.connect(lambda: dialog.delete(entry))
+        self._more_slot.addWidget(self.more_button)
+        self.more_button.setFixedSize(36, 36)
         actions = QVBoxLayout()
         actions.setSpacing(8)
         actions.addWidget(self.share_now_button)
         actions.addWidget(self.edit_button)
-        more_row = QHBoxLayout()
-        more_row.addStretch(1)
-        more_row.addWidget(self.more_button)
-        actions.addLayout(more_row)
         actions.addStretch(1)
 
         row = QHBoxLayout(self)
@@ -209,6 +211,12 @@ class HistoryRow(QFrame):
         row.addWidget(self.thumb, 0, Qt.AlignTop)
         row.addLayout(texts, 1)
         row.addLayout(actions)
+
+    def more_button_placeholder(self) -> QWidget:
+        holder = QWidget()
+        self._more_slot = QHBoxLayout(holder)
+        self._more_slot.setContentsMargins(0, 0, 0, 0)
+        return holder
 
     def set_busy(self, busy: bool) -> None:
         usable = not busy and not self.missing
@@ -253,6 +261,7 @@ class HistoryDialog(QDialog):
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
         scroll.setWidget(holder)
+        self.content = holder
 
         head = QHBoxLayout()
         head.addWidget(title)
