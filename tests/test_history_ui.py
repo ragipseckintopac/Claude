@@ -167,3 +167,39 @@ def test_relative_time():
 
 def test_date_line_turkish_month():
     assert hd.date_line("2026-08-03T09:05:00+03:00").startswith("3 Ağu 2026 · 09:05")
+
+
+def test_delete_blocked_while_entry_is_being_shared(filled, qtbot, monkeypatch):
+    import threading
+    from conftest import FakeClient
+    win, a, _ = filled
+    gate = threading.Event()
+    win.client_factory = lambda cfg: FakeClient(gate=gate)
+    monkeypatch.setattr(cp, "confirm_delete", lambda parent, what: pytest.fail("sormamalı"))
+    shown = []
+    monkeypatch.setattr(hd, "inform", lambda parent, text: shown.append(text))
+    assert win.start_share(win.history.image_paths(a), a.caption, from_main=False)
+    d = open_dialog(win, qtbot)
+    d.rows[1].delete_action.trigger()
+    assert shown and win.history.get(a.id)
+    gate.set()
+    qtbot.waitUntil(lambda: not win._busy, timeout=5000)
+    win.wait_for_background()
+    assert len(win.history.list()) == 3
+
+
+def test_paths_in_use_covers_pending_record(win, images):
+    p = images(1)
+    win._sharing = (p, "", False)
+    assert set(map(str, win.paths_in_use())) >= {str(p[0])}
+
+
+def test_history_warning_in_status(tmp_path, qtbot):
+    from instapaylas.config import Config
+    from instapaylas.ui.main_window import MainWindow
+    (tmp_path / "history").mkdir()
+    (tmp_path / "history" / "index.json").write_text("{bozuk", encoding="utf-8")
+    (tmp_path / "captions.json").write_text("[bozuk", encoding="utf-8")
+    w = MainWindow(Config(api_key="K"))
+    qtbot.addWidget(w)
+    assert "index.json" in w.status_label.text() and "captions.json" in w.status_label.text()

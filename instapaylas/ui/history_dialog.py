@@ -320,9 +320,10 @@ class HistoryDialog(QDialog):
         self.close()
 
     def delete(self, entry: HistoryEntry) -> None:
-        loaded = {str(p) for p in self.window_.image_paths}
+        loaded = {str(p) for p in self.window_.paths_in_use()}
         if loaded & {str(p) for p in self.store.image_paths(entry)}:
-            inform(self, "Bu kaydın görselleri şu an ana ekranda. Önce ana ekrandan kaldır.")
+            inform(self, "Bu kaydın görselleri şu an ana ekranda ya da paylaşılıyor. "
+                         "Paylaşım bitince ya da ana ekrandan kaldırınca silebilirsin.")
             return
         if cp.confirm_delete(self, "Bu paylaşım kaydı"):
             self.store.delete(entry.id)

@@ -163,8 +163,9 @@ class MainWindow(QMainWindow):
         self._images_changed()
         self._recolor()
         theme_notifier().changed.connect(self._recolor)
-        if self.captions.warning:
-            self.status_label.setText(self.captions.warning)
+        warnings = [w for w in (self.captions.warning, self.history.warning) if w]
+        if warnings:
+            self.status_label.setText(" ".join(warnings))
 
     # --- tema ---
     def _recolor(self, *_) -> None:
@@ -451,6 +452,15 @@ class MainWindow(QMainWindow):
         return self._history_dialog
 
     # --- içerik ---
+    def paths_in_use(self) -> list[Path]:
+        """Ekranda, paylaşılmakta ya da geçmişe kopyalanmakta olan görseller."""
+        paths = list(self.image_paths)
+        if self._sharing:
+            paths += self._sharing[0]
+        for job in self._jobs:
+            paths += job.args[1]
+        return paths
+
     def has_draft(self) -> bool:
         return bool(self.image_paths) or bool(self.caption_edit.toPlainText().strip())
 
