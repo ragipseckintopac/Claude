@@ -326,9 +326,15 @@ class PostPreview(QFrame):
         self.image_label = QLabel()
         self.image_label.setFixedSize(PREVIEW_W, PREVIEW_H)
         self.image_label.setAlignment(Qt.AlignCenter)
-        self.image_label.setStyleSheet(f"background: {COLORS['soft']}; color: {COLORS['muted']};")
+        self.image_label.setObjectName("previewImage")
+        self.image_label.setStyleSheet(
+            f"QLabel#previewImage {{ background: {COLORS['soft']}; color: {COLORS['muted']}; }}"
+        )
         self.page_badge = QLabel(self.image_label)
         self.page_badge.setObjectName("pageBadge")
+        self.page_badge.setStyleSheet(
+            "background: rgba(0,0,0,150); color: white; border-radius: 9px; font-size: 11px;"
+        )
         self.page_badge.setAlignment(Qt.AlignCenter)
 
         actions = QHBoxLayout()

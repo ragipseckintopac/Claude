@@ -1,11 +1,11 @@
-"""Ana pencere: görsel seç, açıklama yaz, paylaş."""
+"""Ana pencere: görsel seç, sırala, açıklama yaz, önizle, paylaş."""
 from __future__ import annotations
 
 from pathlib import Path
 from typing import Callable
 
 from PySide6.QtCore import QObject, QThread, Qt, Signal
-from PySide6.QtGui import QPixmap
+from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (
     QFileDialog,
     QFrame,
@@ -23,9 +23,20 @@ from PySide6.QtWidgets import (
 from ..config import Config, save_config
 from ..publisher import MAX_CAPTION, MAX_IMAGES, PublishError, publish, validate
 from ..windsor import WindsorClient
+from .imageutil import count_hashtags
 from .settings_dialog import SettingsDialog
+from .theme import COLORS
+from .widgets import (
+    THUMB_H,
+    DropZone,
+    PostPreview,
+    StepIndicator,
+    ThumbnailStrip,
+    section_label,
+    svg_pixmap,
+)
 
-THUMB = 120
+MAX_HASHTAGS = 30
 
 
 def _post_id(result) -> str | None:
@@ -66,30 +77,21 @@ class _Worker(QObject):
             self.finished.emit()
 
 
-class _Thumbnail(QFrame):
-    removed = Signal(object)
+def _card() -> tuple[QFrame, QVBoxLayout]:
+    card = QFrame()
+    card.setObjectName("card")
+    layout = QVBoxLayout(card)
+    layout.setContentsMargins(20, 18, 20, 18)
+    layout.setSpacing(12)
+    return card, layout
 
-    def __init__(self, path: Path) -> None:
-        super().__init__()
-        self.path = path
-        self.setFixedSize(THUMB, THUMB)
-        self.setFrameShape(QFrame.StyledPanel)
-        image = QLabel(self)
-        image.setGeometry(0, 0, THUMB, THUMB)
-        image.setAlignment(Qt.AlignCenter)
-        pix = QPixmap(str(path))
-        if pix.isNull():
-            image.setText(path.name)
-            image.setWordWrap(True)
-        else:
-            image.setPixmap(pix.scaled(THUMB, THUMB, Qt.KeepAspectRatio, Qt.SmoothTransformation))
-        image.setToolTip(path.name)
-        remove = QToolButton(self)
-        remove.setObjectName("remove_button")
-        remove.setText("✕")
-        remove.setToolTip("Kaldır")
-        remove.move(THUMB - 26, 2)
-        remove.clicked.connect(lambda: self.removed.emit(self))
+
+def _label_row(left: QLabel, right: QLabel) -> QHBoxLayout:
+    row = QHBoxLayout()
+    row.addWidget(left)
+    row.addStretch(1)
+    row.addWidget(right)
+    return row
 
 
 class MainWindow(QMainWindow):
@@ -102,66 +104,145 @@ class MainWindow(QMainWindow):
         self.config = config
         self.client_factory = client_factory
         self.image_paths: list[Path] = []
+        self._selected = 0
         self._busy = False
         self._thread: QThread | None = None
 
         self.setWindowTitle("Instagram Paylaş — seckinbutika")
-        self.resize(640, 520)
+        self.resize(1200, 820)
+        self.setMinimumSize(1060, 760)
 
-        self.upload_button = QPushButton("Görsel Yükle")
+        root = QWidget()
+        root.setObjectName("root")
+        outer = QVBoxLayout(root)
+        outer.setContentsMargins(32, 26, 32, 26)
+        outer.setSpacing(20)
+        outer.addLayout(self._build_header())
+
+        body = QHBoxLayout()
+        body.setSpacing(24)
+        body.addLayout(self._build_left(), 1)
+        body.addLayout(self._build_right())
+        outer.addLayout(body, 1)
+        outer.addWidget(self._build_bottom_bar())
+        self.setCentralWidget(root)
+        self._images_changed()
+
+    # --- düzen ---
+    def _build_header(self) -> QHBoxLayout:
+        logo = QLabel("S")
+        logo.setObjectName("logo")
+        logo.setFixedSize(44, 44)
+        logo.setAlignment(Qt.AlignCenter)
+        title = QLabel("seckinbutika")
+        title.setObjectName("brandTitle")
+        subtitle = QLabel("Instagram'da paylaş")
+        subtitle.setObjectName("muted")
+        texts = QVBoxLayout()
+        texts.setSpacing(0)
+        texts.addWidget(title)
+        texts.addWidget(subtitle)
+
+        self.connection_chip = QLabel()
+        self.connection_chip.setObjectName("chip")
+        self.connection_chip.setTextFormat(Qt.RichText)
+        self.settings_button = QToolButton()
+        self.settings_button.setObjectName("iconButton")
+        self.settings_button.setIcon(QIcon(svg_pixmap("gear", 18)))
+        self.settings_button.setToolTip("Ayarlar")
+        self.settings_button.setCursor(Qt.PointingHandCursor)
+        self.settings_button.clicked.connect(self._open_settings)
+        self._update_chip()
+
+        header = QHBoxLayout()
+        header.setSpacing(14)
+        header.addWidget(logo)
+        header.addLayout(texts)
+        header.addStretch(1)
+        header.addWidget(self.connection_chip)
+        header.addWidget(self.settings_button)
+        return header
+
+    def _build_left(self) -> QVBoxLayout:
+        images_card, images = _card()
+        self.count_label = QLabel()
+        self.count_label.setObjectName("sectionLabel")
+        images.addLayout(_label_row(section_label("Görseller"), self.count_label))
+        self.drop_zone = DropZone()
+        self.drop_zone.files_dropped.connect(self.add_images)
+        self.upload_button = self.drop_zone.button
         self.upload_button.clicked.connect(self._choose_images)
-        self.count_label = QLabel("Henüz görsel seçilmedi")
-        settings_button = QToolButton()
-        settings_button.setText("⚙")
-        settings_button.setToolTip("Ayarlar")
-        settings_button.clicked.connect(self._open_settings)
-        self.settings_button = settings_button
+        images.addWidget(self.drop_zone)
 
-        top = QHBoxLayout()
-        top.addWidget(self.upload_button)
-        top.addWidget(self.count_label, 1)
-        top.addWidget(settings_button)
-
-        self._strip = QWidget()
-        self._strip_layout = QHBoxLayout(self._strip)
-        self._strip_layout.setAlignment(Qt.AlignLeft)
+        self.thumbs = ThumbnailStrip()
+        self.thumbs.removed.connect(self._remove_image)
+        self.thumbs.moved.connect(self._move_image)
+        self.thumbs.selected.connect(self._select_image)
+        self.thumbs.add_clicked.connect(self._choose_images)
         scroll = QScrollArea()
+        scroll.setWidget(self.thumbs)
         scroll.setWidgetResizable(True)
-        scroll.setFixedHeight(THUMB + 30)
-        scroll.setWidget(self._strip)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAsNeeded)
+        scroll.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        scroll.setFixedHeight(THUMB_H + 16)
+        images.addWidget(scroll)
+        hint = QLabel("Sırayı değiştirmek için görselleri sürükle. İlk görsel kapak olur.")
+        hint.setObjectName("muted")
+        images.addWidget(hint)
 
+        caption_card, caption = _card()
+        caption.addWidget(section_label("Açıklama"))
         self.caption_edit = QPlainTextEdit()
         self.caption_edit.setPlaceholderText("Gönderi açıklamasını yaz…")
-        self.caption_edit.textChanged.connect(self._refresh)
-        self.counter_label = QLabel(f"0 / {MAX_CAPTION}")
-        self.counter_label.setAlignment(Qt.AlignRight)
+        self.caption_edit.textChanged.connect(self._caption_changed)
+        caption.addWidget(self.caption_edit, 1)
+        self.hashtag_label = QLabel()
+        self.hashtag_label.setObjectName("muted")
+        self.counter_label = QLabel()
+        self.counter_label.setObjectName("muted")
+        caption.addLayout(_label_row(self.hashtag_label, self.counter_label))
 
-        self.share_button = QPushButton("Paylaş")
-        self.share_button.setMinimumHeight(36)
-        self.share_button.clicked.connect(self._share)
+        col = QVBoxLayout()
+        col.setSpacing(20)
+        col.addWidget(images_card)
+        col.addWidget(caption_card, 1)
+        return col
+
+    def _build_right(self) -> QVBoxLayout:
+        self.post_kind_label = QLabel()
+        self.post_kind_label.setObjectName("sectionLabel")
+        self.preview = PostPreview()
+        col = QVBoxLayout()
+        col.setSpacing(12)
+        col.addLayout(_label_row(section_label("Önizleme"), self.post_kind_label))
+        col.addWidget(self.preview)
+        col.addStretch(1)
+        return col
+
+    def _build_bottom_bar(self) -> QFrame:
+        bar = QFrame()
+        bar.setObjectName("card")
+        row = QHBoxLayout(bar)
+        row.setContentsMargins(18, 14, 18, 14)
+        row.setSpacing(18)
+        self.steps = StepIndicator()
         self.status_label = QLabel("Hazır")
         self.status_label.setWordWrap(True)
         self.status_label.setTextInteractionFlags(Qt.TextSelectableByMouse)
-
-        bottom = QHBoxLayout()
-        bottom.addStretch(1)
-        bottom.addWidget(self.share_button)
-
-        layout = QVBoxLayout()
-        layout.addLayout(top)
-        layout.addWidget(scroll)
-        layout.addWidget(QLabel("Açıklama:"))
-        layout.addWidget(self.caption_edit, 1)
-        layout.addWidget(self.counter_label)
-        layout.addLayout(bottom)
-        layout.addWidget(self.status_label)
-        central = QWidget()
-        central.setLayout(layout)
-        self.setCentralWidget(central)
-        self._refresh()
+        self.share_button = QPushButton("Paylaş")
+        self.share_button.setObjectName("shareButton")
+        self.share_button.setIcon(QIcon(svg_pixmap("send", 16, "#FFFFFF")))
+        self.share_button.setCursor(Qt.PointingHandCursor)
+        self.share_button.clicked.connect(self._share)
+        row.addWidget(self.steps)
+        row.addWidget(self.status_label, 1)
+        row.addWidget(self.share_button)
+        return bar
 
     # --- görseller ---
     def _choose_images(self) -> None:
+        if self._busy:
+            return
         files, _ = QFileDialog.getOpenFileNames(
             self, "Görsel seç", "", "Görseller (*.jpg *.jpeg *.png *.webp)"
         )
@@ -169,49 +250,85 @@ class MainWindow(QMainWindow):
             self.add_images([Path(f) for f in files])
 
     def add_images(self, paths: list[Path]) -> None:
-        for path in paths:
-            path = Path(path)
-            self.image_paths.append(path)
-            thumb = _Thumbnail(path)
-            thumb.removed.connect(self._remove_thumbnail)
-            self._strip_layout.addWidget(thumb)
-        self.status_label.setText("Hazır")
-        self._refresh()
-
-    def _remove_thumbnail(self, thumb: _Thumbnail) -> None:
         if self._busy:
             return
-        index = self._strip_layout.indexOf(thumb)
-        if index >= 0:
-            del self.image_paths[index]
-        self._strip_layout.removeWidget(thumb)
-        thumb.deleteLater()
+        self.image_paths.extend(Path(p) for p in paths)
         self.status_label.setText("Hazır")
-        self._refresh()
+        self._images_changed()
+
+    def _remove_image(self, index: int) -> None:
+        if self._busy or not (0 <= index < len(self.image_paths)):
+            return
+        del self.image_paths[index]
+        if self._selected >= index and self._selected > 0:
+            self._selected -= 1
+        self.status_label.setText("Hazır")
+        self._images_changed()
+
+    def _move_image(self, src: int, dst: int) -> None:
+        if self._busy:
+            return
+        self.image_paths.insert(dst, self.image_paths.pop(src))
+        self._selected = dst
+        self._images_changed()
+
+    def _select_image(self, index: int) -> None:
+        if 0 <= index < len(self.image_paths):
+            self._selected = index
+            self.thumbs.set_images(self.image_paths, self._selected)
+            self._update_preview()
 
     def _clear_images(self) -> None:
-        while self._strip_layout.count():
-            item = self._strip_layout.takeAt(0)
-            if item.widget():
-                item.widget().deleteLater()
         self.image_paths = []
+        self._selected = 0
+        self._images_changed()
+
+    def _images_changed(self) -> None:
+        self._selected = max(0, min(self._selected, len(self.image_paths) - 1))
+        self.thumbs.set_images(self.image_paths, self._selected)
+        n = len(self.image_paths)
+        self.count_label.setText(f"{n} / {MAX_IMAGES}")
+        self.post_kind_label.setText(
+            "" if n == 0 else ("Tekli gönderi" if n == 1 else "Kaydırmalı gönderi")
+        )
+        self._update_preview()
+        self._refresh()
+
+    def _caption_changed(self) -> None:
+        self._update_preview()
+        self._refresh()
+
+    def _update_preview(self) -> None:
+        self.preview.show_post(self.image_paths, self._selected, self.caption_edit.toPlainText())
 
     # --- durum ---
+    def _update_chip(self) -> None:
+        if self.config.api_key:
+            dot, text = COLORS["ok"], "@seckinbutika · hazır"
+        else:
+            dot, text = COLORS["muted"], "API anahtarı gerekli"
+        self.connection_chip.setText(f"<span style='color:{dot}'>●</span>&nbsp; {text}")
+
     def _refresh(self) -> None:
         caption = self.caption_edit.toPlainText()
+        tags = count_hashtags(caption)
         self.counter_label.setText(f"{len(caption)} / {MAX_CAPTION}")
+        self.hashtag_label.setText(f"Etiketler: {tags} / {MAX_HASHTAGS}")
         n = len(self.image_paths)
-        self.count_label.setText(f"{n} görsel seçildi" if n else "Henüz görsel seçilmedi")
         problem = None
         if n > MAX_IMAGES:
             problem = f"Bir gönderide en fazla {MAX_IMAGES} görsel olabilir. Fazlasını kaldır."
         elif len(caption) > MAX_CAPTION:
             problem = f"Açıklama en fazla {MAX_CAPTION} karakter olabilir."
+        elif tags > MAX_HASHTAGS:
+            problem = f"Instagram en fazla {MAX_HASHTAGS} etikete izin verir."
         if problem:
             self.status_label.setText(problem)
         self.share_button.setEnabled(not self._busy and 1 <= n <= MAX_IMAGES and problem is None)
-        self.upload_button.setEnabled(not self._busy)
+        self.drop_zone.set_enabled_for_drop(not self._busy)
+        self.thumbs.set_locked(self._busy)
         self.caption_edit.setReadOnly(self._busy)
+        self.settings_button.setEnabled(not self._busy)
 
     def _set_busy(self, busy: bool) -> None:
         self._busy = busy
@@ -222,7 +339,13 @@ class MainWindow(QMainWindow):
         dialog = SettingsDialog(self.config, self)
         if dialog.exec():
             self.config = dialog.result_config()
-            save_config(self.config)
+            try:
+                save_config(self.config)
+            except OSError:
+                self.status_label.setText(
+                    "Ayarlar kaydedilemedi; bu oturumda geçerli, bir sonraki açılışta tekrar girmen gerekecek."
+                )
+            self._update_chip()
             return True
         return False
 
@@ -242,18 +365,25 @@ class MainWindow(QMainWindow):
                 return
         client = self.client_factory(self.config)
         self._set_busy(True)
+        self.steps.set_stage(1)
         self.status_label.setText("Başlıyor…")
 
         self._thread = QThread(self)
         self._worker = _Worker(list(self.image_paths), caption, client)
         self._worker.moveToThread(self._thread)
         self._thread.started.connect(self._worker.run)
-        self._worker.progress.connect(self.status_label.setText)
+        self._worker.progress.connect(self._on_progress)
         self._worker.succeeded.connect(self._on_success)
         self._worker.failed.connect(self._on_failure)
         self._worker.finished.connect(self._thread.quit)
         self._thread.finished.connect(self._on_thread_finished)
         self._thread.start()
+
+    def _on_progress(self, message: str) -> None:
+        self.status_label.setText(message)
+        stage = StepIndicator.stage_for_message(message)
+        if stage:
+            self.steps.set_stage(stage)
 
     def _on_thread_finished(self) -> None:
         if self._thread is not None:
@@ -261,9 +391,10 @@ class MainWindow(QMainWindow):
             self._thread = None
 
     def _on_success(self, result) -> None:
-        self._clear_images()
         self.caption_edit.clear()
         self._set_busy(False)
+        self._clear_images()
+        self.steps.set_stage(4)
         post_id = _post_id(result)
         self.status_label.setText(
             f"Paylaşıldı ✓ (gönderi ID: {post_id})" if post_id else "Paylaşıldı ✓"
@@ -271,10 +402,17 @@ class MainWindow(QMainWindow):
 
     def _on_failure(self, message: str) -> None:
         self._set_busy(False)
+        self.steps.set_stage(0)
         self.status_label.setText(f"Paylaşılamadı: {message}")
 
     def closeEvent(self, event) -> None:
+        if self._busy:
+            event.ignore()
+            self.status_label.setText(
+                "Paylaşım sürüyor. Bitince pencereyi kapatabilirsin; şimdi kapatırsan "
+                "gönderinin paylaşılıp paylaşılmadığını göremezsin."
+            )
+            return
         if self._thread is not None and self._thread.isRunning():
-            self._thread.quit()
             self._thread.wait(3000)
         super().closeEvent(event)
