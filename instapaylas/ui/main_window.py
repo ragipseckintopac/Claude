@@ -5,13 +5,15 @@ from pathlib import Path
 from typing import Callable
 
 from PySide6.QtCore import QObject, QThread, Qt, Signal
-from PySide6.QtGui import QIcon
+from PySide6.QtGui import QAction, QActionGroup, QIcon
 from PySide6.QtWidgets import (
     QFileDialog,
     QFrame,
     QHBoxLayout,
+    QApplication,
     QLabel,
     QMainWindow,
+    QMenu,
     QPlainTextEdit,
     QPushButton,
     QScrollArea,
@@ -20,12 +22,13 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from .. import prefs
 from ..config import Config, save_config
 from ..publisher import MAX_CAPTION, MAX_IMAGES, PublishError, publish, validate
 from ..windsor import WindsorClient
 from .imageutil import count_hashtags, tr_upper
 from .settings_dialog import SettingsDialog
-from .theme import COLORS
+from .theme import COLORS, apply_theme, current_mode, theme_notifier
 from .widgets import (
     THUMB_H,
     DropZone,
@@ -127,6 +130,25 @@ class MainWindow(QMainWindow):
         outer.addWidget(self._build_bottom_bar())
         self.setCentralWidget(root)
         self._images_changed()
+        self._recolor()
+        theme_notifier().changed.connect(self._recolor)
+
+    # --- tema ---
+    def _recolor(self, *_) -> None:
+        self.settings_button.setIcon(QIcon(svg_pixmap("gear", 18)))
+        self.theme_button.setIcon(QIcon(svg_pixmap("moon" if current_mode() == "dark" else "sun", 18)))
+        self.share_button.setIcon(QIcon(svg_pixmap("send", 16, COLORS["on_accent"])))
+        self._update_chip()
+
+    def set_theme_mode(self, mode: str) -> None:
+        try:
+            prefs.save_theme(mode)
+        except OSError:
+            pass
+        action = self.findChild(QAction, f"theme_{mode}")
+        if action:
+            action.setChecked(True)
+        apply_theme(QApplication.instance(), mode)
 
     # --- düzen ---
     def _build_header(self) -> QHBoxLayout:
@@ -148,11 +170,27 @@ class MainWindow(QMainWindow):
         self.connection_chip.setTextFormat(Qt.RichText)
         self.settings_button = QToolButton()
         self.settings_button.setObjectName("iconButton")
-        self.settings_button.setIcon(QIcon(svg_pixmap("gear", 18)))
         self.settings_button.setToolTip("Ayarlar")
         self.settings_button.setCursor(Qt.PointingHandCursor)
         self.settings_button.clicked.connect(self._open_settings)
         self._update_chip()
+
+        self.theme_button = QToolButton()
+        self.theme_button.setObjectName("iconButton")
+        self.theme_button.setToolTip("Gece / gündüz")
+        self.theme_button.setCursor(Qt.PointingHandCursor)
+        self.theme_button.setPopupMode(QToolButton.InstantPopup)
+        menu = QMenu(self.theme_button)
+        group = QActionGroup(menu)
+        saved = prefs.load_theme()
+        for mode, label in (("light", "Gündüz"), ("dark", "Gece"), ("system", "Sistemle aynı")):
+            action = QAction(label, menu, checkable=True)
+            action.setObjectName(f"theme_{mode}")
+            action.setChecked(mode == saved)
+            action.triggered.connect(lambda _=False, m=mode: self.set_theme_mode(m))
+            group.addAction(action)
+            menu.addAction(action)
+        self.theme_button.setMenu(menu)
 
         header = QHBoxLayout()
         header.setSpacing(14)
@@ -160,6 +198,7 @@ class MainWindow(QMainWindow):
         header.addLayout(texts)
         header.addStretch(1)
         header.addWidget(self.connection_chip)
+        header.addWidget(self.theme_button)
         header.addWidget(self.settings_button)
         return header
 
@@ -231,7 +270,6 @@ class MainWindow(QMainWindow):
         self.status_label.setTextInteractionFlags(Qt.TextSelectableByMouse)
         self.share_button = QPushButton("Paylaş")
         self.share_button.setObjectName("shareButton")
-        self.share_button.setIcon(QIcon(svg_pixmap("send", 16, "#FFFFFF")))
         self.share_button.setCursor(Qt.PointingHandCursor)
         self.share_button.clicked.connect(self._share)
         row.addWidget(self.steps)

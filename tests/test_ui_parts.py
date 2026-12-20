@@ -8,11 +8,10 @@ from instapaylas.ui.imageutil import count_hashtags, load_pixmap
 from instapaylas.ui.theme import COLORS, apply_theme
 
 
-def test_apply_theme_forces_light_palette(qtbot):
+def test_apply_theme_light_palette(qtbot):
     app = QApplication.instance()
-    apply_theme(app)
-    assert app.palette().color(QPalette.Window).name().upper() == COLORS["bg"].upper()
-    assert COLORS["bg"].upper() == "#F7F3EE"
+    apply_theme(app, "light")
+    assert app.palette().color(QPalette.Window).name().upper() == "#FBF4EC"
 
 
 def test_load_pixmap_applies_exif(tmp_path, qtbot):

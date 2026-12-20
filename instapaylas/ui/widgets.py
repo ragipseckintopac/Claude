@@ -21,7 +21,7 @@ from PySide6.QtWidgets import (
 
 from . import imageutil
 from .imageutil import tr_upper
-from .theme import COLORS
+from .theme import COLORS, theme_notifier
 
 IMAGE_SUFFIXES = {".jpg", ".jpeg", ".png", ".webp"}
 THUMB_W, THUMB_H = 104, 130
@@ -36,6 +36,14 @@ ICONS = {
     "comment": '<path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9'
     'L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5'
     'a8.48 8.48 0 0 1 8 8v.5z"/>',
+    "sun": '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41'
+    'M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/>',
+    "moon": '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>',
+    "clock": '<circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/>',
+    "pencil": '<path d="M17 3a2.83 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/>',
+    "trash": '<polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>'
+    '<path d="M10 11v6M14 11v6M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>',
+    "bookmark": '<path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/>',
     "send": '<line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/>',
     "gear": '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1'
     '-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09'
@@ -48,7 +56,8 @@ ICONS = {
 }
 
 
-def svg_pixmap(name: str, size: int, color: str = COLORS["ink"]) -> QPixmap:
+def svg_pixmap(name: str, size: int, color: str | None = None) -> QPixmap:
+    color = color or COLORS["ink"]
     svg = (
         f'<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" '
         f'fill="none" stroke="{color}" stroke-width="2" stroke-linecap="round" '
@@ -112,7 +121,9 @@ class DropZone(QFrame):
         icon.setObjectName("dropIcon")
         icon.setFixedSize(44, 44)
         icon.setAlignment(Qt.AlignCenter)
-        icon.setPixmap(svg_pixmap("upload", 22, COLORS["accent"]))
+        self._icon = icon
+        self._recolor()
+        theme_notifier().changed.connect(self._recolor)
 
         title = QLabel("Görselleri buraya sürükle")
         title.setStyleSheet("font-size: 14px; font-weight: 600; background: transparent;")
@@ -134,6 +145,9 @@ class DropZone(QFrame):
         row.addWidget(icon)
         row.addLayout(texts, 1)
         row.addWidget(self.button)
+
+    def _recolor(self, *_):
+        self._icon.setPixmap(svg_pixmap("upload", 22, COLORS["accent"]))
 
     def set_enabled_for_drop(self, enabled: bool) -> None:
         self._enabled = enabled
@@ -339,11 +353,10 @@ class PostPreview(QFrame):
 
         avatar = QLabel()
         avatar.setFixedSize(32, 32)
-        avatar.setStyleSheet(
-            f"background: {COLORS['accent']}; border-radius: 16px; border: 2px solid #DD2A7B;"
-        )
-        name = QLabel("<b>seckinbutika</b><br><span style='color:%s;font-size:11px'>Şimdi</span>" % COLORS["muted"])
+        self._avatar = avatar
+        name = QLabel()
         name.setStyleSheet("background: transparent;")
+        self._name = name
         head = QHBoxLayout()
         head.setContentsMargins(14, 12, 14, 12)
         head.setSpacing(10)
@@ -354,9 +367,6 @@ class PostPreview(QFrame):
         self.image_label.setFixedSize(PREVIEW_W, PREVIEW_H)
         self.image_label.setAlignment(Qt.AlignCenter)
         self.image_label.setObjectName("previewImage")
-        self.image_label.setStyleSheet(
-            f"QLabel#previewImage {{ background: {COLORS['soft']}; color: {COLORS['muted']}; }}"
-        )
         self.page_badge = QLabel(self.image_label)
         self.page_badge.setObjectName("pageBadge")
         self.page_badge.setStyleSheet(
@@ -367,11 +377,12 @@ class PostPreview(QFrame):
         actions = QHBoxLayout()
         actions.setContentsMargins(14, 10, 14, 2)
         actions.setSpacing(14)
+        self._action_icons = []
         for icon in ("heart", "comment", "send"):
             lab = QLabel()
-            lab.setPixmap(svg_pixmap(icon, 22))
             lab.setStyleSheet("background: transparent;")
             actions.addWidget(lab)
+            self._action_icons.append((lab, icon))
         actions.addStretch(1)
         self.dots = QLabel()
         self.dots.setStyleSheet("background: transparent;")
@@ -394,9 +405,27 @@ class PostPreview(QFrame):
         col.addWidget(self.caption_label)
         col.addStretch(1)
         self._image_key: tuple | None = None
-        self.show_post([], 0, "")
+        self._last = ([], 0, "")
+        self._recolor()
+        theme_notifier().changed.connect(self._recolor)
+
+    def _recolor(self, *_) -> None:
+        self._avatar.setStyleSheet(
+            f"background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 {COLORS['lilac']},"
+            f" stop:1 {COLORS['peri']}); border-radius: 16px; border: 2px solid {COLORS['accent']};"
+        )
+        self._name.setText(
+            "<b>seckinbutika</b><br><span style='color:%s;font-size:11px'>Şimdi</span>" % COLORS["muted"]
+        )
+        self.image_label.setStyleSheet(
+            f"QLabel#previewImage {{ background: {COLORS['soft']}; color: {COLORS['muted']}; }}"
+        )
+        for lab, icon in self._action_icons:
+            lab.setPixmap(svg_pixmap(icon, 22))
+        self.show_post(*self._last)
 
     def show_post(self, paths: list[Path], index: int, caption: str) -> None:
+        self._last = (list(paths), index, caption)
         n = len(paths)
         if n == 0:
             self._image_key = None
@@ -424,7 +453,7 @@ class PostPreview(QFrame):
                 self.page_badge.move(PREVIEW_W - self.page_badge.width() - 10, 10)
                 self.page_badge.show()
                 dots = "".join(
-                    f"<span style='color:{'#3897F0' if i == index else '#D0D0D0'};font-size:14px'>●</span>"
+                    f"<span style='color:{COLORS['accent'] if i == index else COLORS['dash']};font-size:14px'>●</span>"
                     for i in range(n)
                 )
                 self.dots.setText(dots)
