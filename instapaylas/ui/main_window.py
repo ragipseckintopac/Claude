@@ -23,9 +23,11 @@ from PySide6.QtWidgets import (
 )
 
 from .. import prefs
+from ..captions import CaptionStore
 from ..config import Config, save_config
 from ..publisher import MAX_CAPTION, MAX_IMAGES, PublishError, publish, validate
 from ..windsor import WindsorClient
+from . import captions_panel as cp
 from .imageutil import count_hashtags, tr_upper
 from .settings_dialog import SettingsDialog
 from .theme import COLORS, apply_theme, current_mode, theme_notifier
@@ -110,6 +112,7 @@ class MainWindow(QMainWindow):
         self._selected = 0
         self._busy = False
         self._thread: QThread | None = None
+        self.captions = CaptionStore()
 
         self.setWindowTitle("Instagram Paylaş — seckinbutika")
         self.resize(1200, 820)
@@ -132,6 +135,8 @@ class MainWindow(QMainWindow):
         self._images_changed()
         self._recolor()
         theme_notifier().changed.connect(self._recolor)
+        if self.captions.warning:
+            self.status_label.setText(self.captions.warning)
 
     # --- tema ---
     def _recolor(self, *_) -> None:
@@ -230,7 +235,22 @@ class MainWindow(QMainWindow):
         images.addWidget(hint)
 
         caption_card, caption = _card()
-        caption.addWidget(section_label("Açıklama"))
+        self.captions_button = QPushButton("Kayıtlı açıklamalar")
+        self.captions_button.setObjectName("ghostButton")
+        self.captions_button.setCheckable(True)
+        self.captions_button.setCursor(Qt.PointingHandCursor)
+        self.captions_button.toggled.connect(self._toggle_captions)
+        head = QHBoxLayout()
+        head.addWidget(section_label("Açıklama"))
+        head.addStretch(1)
+        head.addWidget(self.captions_button)
+        caption.addLayout(head)
+        self.captions_panel = cp.CaptionsPanel(
+            self.captions, current_text=lambda: self.caption_edit.toPlainText()
+        )
+        self.captions_panel.chosen.connect(self._choose_caption)
+        self.captions_panel.hide()
+        caption.addWidget(self.captions_panel)
         self.caption_edit = QPlainTextEdit()
         self.caption_edit.setPlaceholderText("Gönderi açıklamasını yaz…")
         self.caption_edit.textChanged.connect(self._caption_changed)
@@ -339,6 +359,39 @@ class MainWindow(QMainWindow):
     def _update_preview(self) -> None:
         self.preview.show_post(self.image_paths, self._selected, self.caption_edit.toPlainText())
 
+    # --- kayıtlı açıklamalar ---
+    def _toggle_captions(self, on: bool) -> None:
+        if on and not self._busy:
+            self.captions_panel.refresh()
+            self.captions_panel.show()
+        else:
+            self.captions_panel.hide()
+
+    def _choose_caption(self, cap_id: str) -> None:
+        cap = next((c for c in self.captions.list() if c.id == cap_id), None)
+        if cap is None or self._busy:
+            return
+        if self.apply_caption(cap.text):
+            self.captions.touch(cap_id)
+            self.captions_panel.refresh()
+
+    def apply_caption(self, text: str) -> bool:
+        current = self.caption_edit.toPlainText()
+        if current.strip():
+            answer = cp.ask_replace_or_append(self)
+            if answer == cp.REPLACE:
+                self.caption_edit.setPlainText(text)
+            elif answer == cp.APPEND:
+                self.caption_edit.setPlainText(current.rstrip() + "\n\n" + text)
+            else:
+                return False
+        else:
+            self.caption_edit.setPlainText(text)
+        return True
+
+    def wait_for_background(self, ms: int = 5000) -> None:
+        """Arka plandaki kayıt işlerinin bitmesini bekler (Task 6'da doldurulur)."""
+
     # --- durum ---
     def _update_chip(self) -> None:
         if self.config.api_key:
@@ -367,6 +420,9 @@ class MainWindow(QMainWindow):
         self.thumbs.set_locked(self._busy)
         self.caption_edit.setReadOnly(self._busy)
         self.settings_button.setEnabled(not self._busy)
+        self.captions_button.setEnabled(not self._busy)
+        if self._busy:
+            self.captions_button.setChecked(False)
 
     def _set_busy(self, busy: bool) -> None:
         self._busy = busy
@@ -429,6 +485,11 @@ class MainWindow(QMainWindow):
             self._thread = None
 
     def _on_success(self, result) -> None:
+        try:
+            self.captions.add(self.caption_edit.toPlainText())
+            self.captions_panel.refresh()
+        except OSError:
+            pass
         self.caption_edit.clear()
         self._set_busy(False)
         self._clear_images()
