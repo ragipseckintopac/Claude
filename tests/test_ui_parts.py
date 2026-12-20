@@ -122,3 +122,88 @@ def test_step_stage_for_message():
     assert StepIndicator.stage_for_message("Yükleniyor…") == 2
     assert StepIndicator.stage_for_message("Paylaşılıyor…") == 3
     assert StepIndicator.stage_for_message("başka") == 0
+
+
+# --- gözden geçirme düzeltmeleri ---
+from PySide6.QtGui import QPixmap  # noqa: E402
+
+from instapaylas.ui import widgets as W  # noqa: E402
+
+
+def test_drop_target_adjusts_forward_moves():
+    assert W.drop_target(0, 2, 4) == 1   # A, B|C arasına → [B,A,C,D]
+    assert W.drop_target(3, 1, 4) == 1   # D, A|B arasına → [A,D,B,C]
+    assert W.drop_target(0, 4, 4) == 3   # sona
+    assert W.drop_target(1, 0, 4) == 0   # başa
+
+
+def test_strip_drop_between_thumbs_moves_to_gap(qtbot, tmp_path):
+    s = ThumbnailStrip()
+    qtbot.addWidget(s)
+    s.resize(800, 140)
+    s.set_images(_imgs(tmp_path, 4))
+    s.show()
+    qtbot.waitExposed(s)
+    t = s._thumbs
+    x = (t[1].geometry().right() + t[2].geometry().left()) / 2
+    got = []
+    s.moved.connect(lambda a, b: got.append((a, b)))
+    mime = QMimeData()
+    mime.setData(W._DRAG_MIME, b"0")
+    ev = QDropEvent(QPointF(x, 50), Qt.MoveAction, mime, Qt.LeftButton, Qt.NoModifier)
+    s.dropEvent(ev)
+    qtbot.waitUntil(lambda: got == [(0, 1)], timeout=2000)
+
+
+def test_cover_is_hidpi_sharp():
+    pix = QPixmap(400, 500)
+    pix.fill(Qt.red)
+    out = W._cover(pix, 100, 120, 2.0)
+    assert out.width() == 200 and out.height() == 240
+    assert out.devicePixelRatio() == 2.0
+
+
+def test_preview_caption_change_does_not_reload_image(qtbot, tmp_path, monkeypatch):
+    p = PostPreview()
+    qtbot.addWidget(p)
+    paths = _imgs(tmp_path, 2)
+    p.show_post(paths, 0, "a")
+    calls = []
+    real = W.load_pixmap
+    monkeypatch.setattr(W, "load_pixmap", lambda *a: calls.append(a) or real(*a))
+    p.show_post(paths, 0, "ab")
+    p.show_post(paths, 0, "abc")
+    assert calls == []
+    assert "abc" in p.caption_label.text()
+
+
+def test_strip_set_selected_does_not_rebuild(qtbot, tmp_path):
+    s = ThumbnailStrip()
+    qtbot.addWidget(s)
+    s.set_images(_imgs(tmp_path, 3))
+    before = list(s._thumbs)
+    s.set_selected(2)
+    assert s._thumbs == before
+    assert before[2].property("selected") == "true"
+    assert before[0].property("selected") == "false"
+
+
+def test_strip_locked_disables_remove_buttons(qtbot, tmp_path):
+    s = ThumbnailStrip()
+    qtbot.addWidget(s)
+    s.set_images(_imgs(tmp_path, 2))
+    s.set_locked(True)
+    assert not any(b.isEnabled() for b in s.findChildren(QToolButton, "remove_button"))
+
+
+def test_section_label_turkish_uppercase():
+    assert W.section_label("Önizleme").text() == "ÖNİZLEME"
+    assert W.section_label("Kaydırmalı gönderi").text() == "KAYDIRMALI GÖNDERİ"
+
+
+def test_theme_sets_disabled_and_shading_roles(qtbot):
+    app = QApplication.instance()
+    apply_theme(app)
+    pal = app.palette()
+    assert pal.color(QPalette.Disabled, QPalette.Text).name().upper() == COLORS["muted"].upper()
+    assert pal.color(QPalette.Mid).name().upper() == COLORS["line"].upper()

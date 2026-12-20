@@ -4,7 +4,7 @@ from __future__ import annotations
 import html
 from pathlib import Path
 
-from PySide6.QtCore import QByteArray, QMimeData, QPoint, QRectF, QSize, Qt, Signal
+from PySide6.QtCore import QByteArray, QMimeData, QPoint, QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import QDrag, QPainter, QPixmap
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import (
@@ -19,7 +19,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from .imageutil import load_pixmap
+from . import imageutil
+from .imageutil import tr_upper
 from .theme import COLORS
 
 IMAGE_SUFFIXES = {".jpg", ".jpeg", ".png", ".webp"}
@@ -63,14 +64,28 @@ def svg_pixmap(name: str, size: int, color: str = COLORS["ink"]) -> QPixmap:
     return pix
 
 
-def _cover(pix: QPixmap, w: int, h: int) -> QPixmap:
-    """Görseli w×h alanı dolduracak şekilde ölçekleyip ortadan kırpar."""
+def load_pixmap(path: Path, max_side: int) -> QPixmap:
+    return imageutil.load_pixmap(path, max_side)
+
+
+def _cover(pix: QPixmap, w: int, h: int, dpr: float = 1.0) -> QPixmap:
+    """Görseli w×h (mantıksal piksel) alanı dolduracak şekilde ölçekleyip ortadan kırpar.
+
+    Yüksek çözünürlüklü ekranlarda net görünmesi için dpr katı kadar piksel üretilir.
+    """
     if pix.isNull():
         return pix
-    scaled = pix.scaled(w, h, Qt.KeepAspectRatioByExpanding, Qt.SmoothTransformation)
-    x = (scaled.width() - w) // 2
-    y = (scaled.height() - h) // 2
-    return scaled.copy(x, y, w, h)
+    pw, ph = max(1, round(w * dpr)), max(1, round(h * dpr))
+    scaled = pix.scaled(pw, ph, Qt.KeepAspectRatioByExpanding, Qt.SmoothTransformation)
+    out = scaled.copy((scaled.width() - pw) // 2, (scaled.height() - ph) // 2, pw, ph)
+    out.setDevicePixelRatio(dpr)
+    return out
+
+
+def drop_target(src: int, insertion: int, count: int) -> int:
+    """Özgün listedeki ekleme noktasını, kaynak çıkarıldıktan sonraki hedef sıraya çevirir."""
+    dst = insertion - 1 if insertion > src else insertion
+    return max(0, min(dst, count - 1))
 
 
 def _repolish(widget: QWidget) -> None:
@@ -79,7 +94,7 @@ def _repolish(widget: QWidget) -> None:
 
 
 def section_label(text: str) -> QLabel:
-    label = QLabel(text.upper())
+    label = QLabel(tr_upper(text))
     label.setObjectName("sectionLabel")
     return label
 
@@ -181,7 +196,7 @@ class _Thumb(QFrame):
             image.setText(path.name)
             image.setWordWrap(True)
         else:
-            image.setPixmap(_cover(pix, THUMB_W - 2, THUMB_H - 2))
+            image.setPixmap(_cover(pix, THUMB_W - 2, THUMB_H - 2, strip.devicePixelRatioF()))
         self.setToolTip(path.name)
 
         number = QLabel(str(index + 1), self)
@@ -190,6 +205,7 @@ class _Thumb(QFrame):
         number.setGeometry(6, 6, 20, 20)
 
         remove = QToolButton(self)
+        self.remove_button = remove
         remove.setObjectName("remove_button")
         remove.setText("✕")
         remove.setToolTip("Kaldır")
@@ -220,9 +236,10 @@ class _Thumb(QFrame):
         mime.setData(_DRAG_MIME, QByteArray(str(self.index).encode()))
         drag = QDrag(self)
         drag.setMimeData(mime)
-        drag.setPixmap(self.grab().scaled(QSize(THUMB_W // 2 * 2, THUMB_H), Qt.KeepAspectRatio))
+        drag.setPixmap(self.grab())
         drag.setHotSpot(QPoint(THUMB_W // 2, THUMB_H // 2))
         drag.exec(Qt.MoveAction)
+        return
 
 
 class ThumbnailStrip(QWidget):
@@ -259,12 +276,20 @@ class ThumbnailStrip(QWidget):
             thumb.remove_clicked.connect(self._on_remove)
             thumb.clicked.connect(self._on_click)
             thumb.set_selected(i == selected)
+            thumb.remove_button.setEnabled(not self.locked)
             self._row.insertWidget(i, thumb)
             self._thumbs.append(thumb)
+
+    def set_selected(self, index: int) -> None:
+        for i, thumb in enumerate(self._thumbs):
+            thumb.set_selected(i == index)
 
     def set_locked(self, locked: bool) -> None:
         self.locked = locked
         self.add_tile.setEnabled(not locked)
+        for thumb in self._thumbs:
+            thumb.remove_button.setEnabled(not locked)
+            thumb.setCursor(Qt.ArrowCursor if locked else Qt.OpenHandCursor)
 
     def _on_remove(self, index: int) -> None:
         if not self.locked:
@@ -281,10 +306,11 @@ class ThumbnailStrip(QWidget):
             self.moved.emit(src, dst)
 
     def _index_at(self, x: float) -> int:
+        """Bırakma noktasının özgün listedeki ekleme sırası (0..n)."""
         for i, thumb in enumerate(self._thumbs):
             if x < thumb.geometry().center().x():
                 return i
-        return len(self._thumbs) - 1
+        return len(self._thumbs)
 
     def dragEnterEvent(self, event) -> None:
         if event.mimeData().hasFormat(_DRAG_MIME) and not self.locked:
@@ -299,9 +325,10 @@ class ThumbnailStrip(QWidget):
         if not event.mimeData().hasFormat(_DRAG_MIME):
             return
         src = int(bytes(event.mimeData().data(_DRAG_MIME)).decode())
-        dst = self._index_at(event.position().x())
+        dst = drop_target(src, self._index_at(event.position().x()), len(self._thumbs))
         event.acceptProposedAction()
-        self.move_item(src, dst)
+        # Sürükleme bitmeden küçük resimler yeniden kurulmasın diye bir sonraki turda taşı.
+        QTimer.singleShot(0, lambda: self.move_item(src, dst))
 
 
 class PostPreview(QFrame):
@@ -366,24 +393,30 @@ class PostPreview(QFrame):
         col.addLayout(actions)
         col.addWidget(self.caption_label)
         col.addStretch(1)
+        self._image_key: tuple | None = None
         self.show_post([], 0, "")
 
     def show_post(self, paths: list[Path], index: int, caption: str) -> None:
         n = len(paths)
         if n == 0:
+            self._image_key = None
             self.image_label.setPixmap(QPixmap())
             self.image_label.setText("Görsel seçilmedi")
             self.page_badge.hide()
             self.dots.setText("")
         else:
             index = max(0, min(index, n - 1))
-            pix = load_pixmap(paths[index], 1200)
-            if pix.isNull():
-                self.image_label.setPixmap(QPixmap())
-                self.image_label.setText(paths[index].name)
-            else:
-                self.image_label.setText("")
-                self.image_label.setPixmap(_cover(pix, PREVIEW_W, PREVIEW_H))
+            dpr = self.devicePixelRatioF()
+            key = (str(paths[index]), dpr)
+            if key != self._image_key:
+                self._image_key = key
+                pix = load_pixmap(paths[index], 1200)
+                if pix.isNull():
+                    self.image_label.setPixmap(QPixmap())
+                    self.image_label.setText(paths[index].name)
+                else:
+                    self.image_label.setText("")
+                    self.image_label.setPixmap(_cover(pix, PREVIEW_W, PREVIEW_H, dpr))
             if n > 1:
                 self.page_badge.setText(f"{index + 1}/{n}")
                 self.page_badge.adjustSize()

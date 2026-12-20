@@ -23,7 +23,7 @@ from PySide6.QtWidgets import (
 from ..config import Config, save_config
 from ..publisher import MAX_CAPTION, MAX_IMAGES, PublishError, publish, validate
 from ..windsor import WindsorClient
-from .imageutil import count_hashtags
+from .imageutil import count_hashtags, tr_upper
 from .settings_dialog import SettingsDialog
 from .theme import COLORS
 from .widgets import (
@@ -275,7 +275,7 @@ class MainWindow(QMainWindow):
     def _select_image(self, index: int) -> None:
         if 0 <= index < len(self.image_paths):
             self._selected = index
-            self.thumbs.set_images(self.image_paths, self._selected)
+            self.thumbs.set_selected(index)
             self._update_preview()
 
     def _clear_images(self) -> None:
@@ -289,7 +289,7 @@ class MainWindow(QMainWindow):
         n = len(self.image_paths)
         self.count_label.setText(f"{n} / {MAX_IMAGES}")
         self.post_kind_label.setText(
-            "" if n == 0 else ("Tekli gönderi" if n == 1 else "Kaydırmalı gönderi")
+            "" if n == 0 else tr_upper("Tekli gönderi" if n == 1 else "Kaydırmalı gönderi")
         )
         self._update_preview()
         self._refresh()

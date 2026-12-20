@@ -225,3 +225,15 @@ def test_steps_advance_during_share(qtbot, images):
     qtbot.waitUntil(lambda: w.steps.stage == 2, timeout=5000)
     gate.set()
     qtbot.waitUntil(lambda: w.steps.stage == 4, timeout=5000)
+
+
+def test_selecting_thumbnail_does_not_reload_all(qtbot, images, monkeypatch):
+    from instapaylas.ui import widgets as W
+    w, _ = make_window(qtbot)
+    w.add_images(images(3))
+    calls = []
+    real = W.load_pixmap
+    monkeypatch.setattr(W, "load_pixmap", lambda *a: calls.append(a) or real(*a))
+    w.thumbs.selected.emit(1)
+    assert len(calls) <= 1  # yalnızca önizleme görseli
+    assert w.preview.page_badge.text() == "2/3"

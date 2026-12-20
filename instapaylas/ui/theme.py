@@ -1,6 +1,7 @@
 """Uygulamanın açık, butik teması (Windows koyu modunda da açık kalır)."""
 from __future__ import annotations
 
+from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QPalette
 from PySide6.QtWidgets import QApplication
 
@@ -54,7 +55,6 @@ QPlainTextEdit {{ background: {C['soft']}; border: 1px solid {C['line']}; border
                   selection-color: {C['ink']}; }}
 QPlainTextEdit:focus {{ border-color: {C['dash']}; }}
 #phone {{ background: white; border: 1px solid {C['line']}; border-radius: 22px; }}
-#pageBadge {{ background: rgba(0,0,0,150); color: white; border-radius: 9px; font-size: 11px; padding: 2px 8px; }}
 #stepCircle {{ border: 2px solid {C['dash']}; border-radius: 11px; color: {C['muted']}; font-size: 11px; }}
 #stepCircle[state="now"] {{ border-color: {C['accent']}; color: {C['accent']}; }}
 #stepCircle[state="done"] {{ border-color: {C['ok']}; background: {C['ok']}; color: white; }}
@@ -69,6 +69,10 @@ QToolTip {{ background: {C['ink']}; color: white; border: none; padding: 4px 8px
 
 
 def apply_theme(app: QApplication) -> None:
+    try:  # Windows/Mac koyu modda olsa bile açık renk düzeni iste
+        app.styleHints().setColorScheme(Qt.ColorScheme.Light)
+    except AttributeError:
+        pass
     app.setStyle("Fusion")
     pal = QPalette()
     for role, key in (
@@ -81,8 +85,19 @@ def apply_theme(app: QApplication) -> None:
         (QPalette.ButtonText, "ink"),
         (QPalette.PlaceholderText, "muted"),
         (QPalette.Highlight, "accent"),
+        (QPalette.Light, "card"),
+        (QPalette.Midlight, "soft"),
+        (QPalette.Mid, "line"),
+        (QPalette.Dark, "dash"),
+        (QPalette.Shadow, "muted"),
+        (QPalette.Link, "accent"),
+        (QPalette.ToolTipBase, "ink"),
+        (QPalette.BrightText, "card"),
     ):
         pal.setColor(role, QColor(COLORS[key]))
     pal.setColor(QPalette.HighlightedText, QColor("#FFFFFF"))
+    pal.setColor(QPalette.ToolTipText, QColor("#FFFFFF"))
+    for role in (QPalette.Text, QPalette.ButtonText, QPalette.WindowText):
+        pal.setColor(QPalette.Disabled, role, QColor(COLORS["muted"]))
     app.setPalette(pal)
     app.setStyleSheet(STYLESHEET)
