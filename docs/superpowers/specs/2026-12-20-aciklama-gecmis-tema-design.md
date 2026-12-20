@@ -255,11 +255,11 @@ WCAG AA, normal yazı için en az 4.5:1.
 | line | `#ECE3EE` | |
 | dash | `#D9CBE0` | |
 | accent | `#4F6BA6` | beyaz yazı 5.3; kullanıcının `#7590C0`'ı beyaz yazıda 3.2 kalıyordu, bir ton koyulaştırıldı |
-| accent_hover | `#5C79B6` | |
+| accent_hover | `#44609A` | beyaz yazı 6.2 (üstüne gelince koyulaşır) |
 | accent_soft | `#E9ECF7` | |
 | lilac | `#E4D3E8` | süs |
 | peri | `#B3AFD6` | süs |
-| ok | `#3F7E67` | yazı |
+| ok | `#37725D` | yazı; kremde 5.2 |
 | ok_soft | `#86C5AE` | kullanıcının nane rengi; yalnızca zemin, üzerine yazı konmaz (beyaz yazıda 2.0) |
 | danger | `#B4475A` | |
 | danger_soft | `#F6E3E7` | |
@@ -290,7 +290,7 @@ Danger renkleri iki paletin hiçbirinde yoktu; uyumlu gül tonu olarak eklendi.
 **Yumuşak çizgiler ve geçişler**
 
 - Kart köşeleri 18 px, düğmeler 12 px.
-- Paylaş düğmesinde yumuşak geçiş (`qlineargradient`) kullanılır. Gündüz modunda `#6C7FC0`→`accent`
+- Paylaş düğmesinde yumuşak geçiş (`qlineargradient`) kullanılır. Gündüz modunda `#5A70AE`→`accent`
   yönündedir (kurucu kararı). `peri`'den başlasaydı beyaz yazı okunmazdı; geçişin her noktasında
   beyaz yazı en az 4.5:1 olmalıdır. Gece modunda geçiş `accent`→`lilac` yönündedir, yazı koyudur.
 - Logo kutusunda lila→lavanta geçişi kullanılır.
