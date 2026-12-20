@@ -79,3 +79,21 @@ def test_windsor_error_wrapped(tmp_path):
     with pytest.raises(PublishError) as e:
         publish([_img(tmp_path / "a.jpg")], "", client)
     assert "ağ hatası" in str(e.value)
+
+
+def test_ambiguous_post_failure_warns_may_be_published(tmp_path):
+    err = WindsorError("zaman aşımı")
+    err.ambiguous = True
+    client = FakeClient(post_error=err)
+    with pytest.raises(PublishError) as e:
+        publish([_img(tmp_path / "a.jpg")], "", client)
+    assert "paylaşılmış olabilir" in str(e.value)
+    assert e.value.maybe_published is True
+
+
+def test_clear_post_failure_is_not_ambiguous(tmp_path):
+    client = FakeClient(post_error=WindsorError("geçersiz"))
+    with pytest.raises(PublishError) as e:
+        publish([_img(tmp_path / "a.jpg")], "", client)
+    assert "paylaşılmış olabilir" not in str(e.value)
+    assert e.value.maybe_published is False

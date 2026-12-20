@@ -13,7 +13,14 @@ MAX_CAPTION = 2200
 
 
 class PublishError(Exception):
-    """Paylaşım yapılamadı (mesaj Türkçe, kullanıcıya gösterilir)."""
+    """Paylaşım yapılamadı (mesaj Türkçe, kullanıcıya gösterilir).
+
+    maybe_published=True: gönderi Instagram'da yayınlanmış olabilir.
+    """
+
+    def __init__(self, message: str, maybe_published: bool = False) -> None:
+        super().__init__(message)
+        self.maybe_published = maybe_published
 
 
 def validate(paths: list[Path], caption: str) -> None:
@@ -44,7 +51,16 @@ def publish(
         try:
             progress("Yükleniyor…")
             urls = client.upload_images(prepared)
-            progress("Paylaşılıyor…")
+        except WindsorError as exc:
+            raise PublishError(str(exc)) from exc
+        progress("Paylaşılıyor…")
+        try:
             return client.create_post(urls, caption)
         except WindsorError as exc:
+            if getattr(exc, "ambiguous", False):
+                raise PublishError(
+                    f"{exc} Gönderi yine de paylaşılmış olabilir; tekrar denemeden önce "
+                    "Instagram'da kontrol et.",
+                    maybe_published=True,
+                ) from exc
             raise PublishError(str(exc)) from exc

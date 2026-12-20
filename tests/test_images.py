@@ -71,3 +71,12 @@ def test_unreadable_file_raises(tmp_path):
     with pytest.raises(ImageError) as e:
         prepare_image(src, tmp_path / "out")
     assert "a.jpg" in str(e.value)
+
+
+@pytest.mark.parametrize("size", [(800, 1003), (1001, 100), (999, 2001), (3001, 1003)])
+def test_odd_sizes_stay_within_ratio_limits(tmp_path, size):
+    src = _save(Image.new("RGB", size, "red"), tmp_path / "odd.png")
+    out = prepare_image(src, tmp_path / "out")
+    with Image.open(out) as im:
+        w, h = im.size
+        assert 0.8 <= w / h <= 1.91

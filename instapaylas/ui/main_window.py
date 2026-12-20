@@ -28,6 +28,18 @@ from .settings_dialog import SettingsDialog
 THUMB = 120
 
 
+def _post_id(result) -> str | None:
+    if isinstance(result, dict):
+        for key in ("id", "media_id"):
+            if isinstance(result.get(key), (str, int)):
+                return str(result[key])
+        for value in result.values():
+            found = _post_id(value)
+            if found:
+                return found
+    return None
+
+
 def _default_client_factory(cfg: Config):
     return WindsorClient(cfg.api_key, cfg.account_id)
 
@@ -252,7 +264,10 @@ class MainWindow(QMainWindow):
         self._clear_images()
         self.caption_edit.clear()
         self._set_busy(False)
-        self.status_label.setText("Paylaşıldı ✓")
+        post_id = _post_id(result)
+        self.status_label.setText(
+            f"Paylaşıldı ✓ (gönderi ID: {post_id})" if post_id else "Paylaşıldı ✓"
+        )
 
     def _on_failure(self, message: str) -> None:
         self._set_busy(False)

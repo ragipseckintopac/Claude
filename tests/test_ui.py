@@ -145,3 +145,11 @@ def test_settings_dialog_returns_entered_values(qtbot):
     d.api_key_edit.setText("  YENI  ")
     d.account_edit.setText("999")
     assert d.result_config() == Config(api_key="YENI", account_id="999")
+
+
+def test_success_shows_post_id(qtbot, images):
+    w, _ = make_window(qtbot)
+    w.add_images(images(1))
+    qtbot.mouseClick(w.share_button, Qt.LeftButton)
+    qtbot.waitUntil(lambda: "Paylaşıldı ✓" in w.status_label.text(), timeout=5000)
+    assert "M1" in w.status_label.text()

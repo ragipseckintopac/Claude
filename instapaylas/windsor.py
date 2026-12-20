@@ -18,7 +18,15 @@ ACTIONS_URL = "https://connectors.windsor.ai/instagram/actions"
 
 
 class WindsorError(Exception):
-    """Windsor çağrısı başarısız oldu (mesaj Türkçe)."""
+    """Windsor çağrısı başarısız oldu (mesaj Türkçe).
+
+    ambiguous=True: istek sunucuya ulaşmış olabilir ama sonucu bilinmiyor
+    (zaman aşımı, bağlantı kopması, 5xx) — işlem yapılmış olabilir.
+    """
+
+    def __init__(self, message: str, ambiguous: bool = False) -> None:
+        super().__init__(message)
+        self.ambiguous = ambiguous
 
 
 def _server_message(resp: requests.Response) -> str:
@@ -64,6 +72,9 @@ class WindsorClient:
         self.session = session or requests.Session()
         self.timeout = timeout
 
+    def _redact(self, text: str) -> str:
+        return text.replace(self.api_key, "***") if self.api_key else text
+
     def _send(self, **kwargs: Any) -> Any:
         try:
             resp = self.session.post(
@@ -74,16 +85,31 @@ class WindsorClient:
             )
         except requests.RequestException as exc:
             raise WindsorError(
-                f"Windsor'a ulaşılamadı. İnternet bağlantını kontrol et. ({exc.__class__.__name__})"
+                f"Windsor'a ulaşılamadı. İnternet bağlantını kontrol et. ({exc.__class__.__name__})",
+                ambiguous=True,
             ) from exc
         if not resp.ok:
+            hint = ""
+            if resp.status_code in (401, 403):
+                hint = (
+                    " API anahtarı geçersiz olabilir ya da Windsor'da Settings → API Access "
+                    "altında yazma işlemleri kapalı olabilir."
+                )
             raise WindsorError(
-                f"Windsor isteği reddetti (HTTP {resp.status_code}): {_server_message(resp)}"
+                self._redact(
+                    f"Windsor isteği reddetti (HTTP {resp.status_code}): {_server_message(resp)}"
+                )
+                + hint,
+                ambiguous=resp.status_code >= 500,
             )
         try:
-            return resp.json()
+            data = resp.json()
         except ValueError as exc:
-            raise WindsorError("Windsor'dan anlaşılmayan bir yanıt geldi.") from exc
+            raise WindsorError("Windsor'dan anlaşılmayan bir yanıt geldi.", ambiguous=True) from exc
+        if isinstance(data, dict) and (data.get("success") is False or data.get("error")):
+            message = data.get("error") or data.get("message") or "bilinmeyen hata"
+            raise WindsorError(self._redact(f"Windsor hata döndürdü: {message}"))
+        return data
 
     def _upload_request(self, paths: list[Path]) -> Any:
         handles = [open(p, "rb") for p in paths]
@@ -98,12 +124,16 @@ class WindsorClient:
                 h.close()
 
     def upload_images(self, paths: list[Path]) -> list[str]:
-        urls = _parse_upload_urls(self._upload_request(list(paths)))
-        if len(urls) != len(paths):
-            raise WindsorError(
-                f"Görseller yüklenemedi: {len(paths)} görsel gönderildi, "
-                f"Windsor {len(urls)} bağlantı döndürdü."
-            )
+        # Her görsel ayrı istekle: sıra kesin, istekler küçük, uç nokta tek
+        # dosya da çok dosya da kabul etse çalışır.
+        urls: list[str] = []
+        for path in paths:
+            found = _parse_upload_urls(self._upload_request([path]))
+            if len(found) != 1:
+                raise WindsorError(
+                    f"'{Path(path).name}' yüklenemedi: Windsor {len(found)} bağlantı döndürdü."
+                )
+            urls.append(found[0])
         return urls
 
     def create_post(self, image_urls: list[str], caption: str) -> dict:

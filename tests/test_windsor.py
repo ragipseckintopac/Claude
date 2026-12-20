@@ -43,21 +43,15 @@ def test_create_post_many_uses_carousel(client):
 
 
 @responses.activate
-def test_upload_images_returns_urls_in_order(client, tmp_path):
-    a, b = tmp_path / "a.jpg", tmp_path / "b.jpg"
+def test_upload_images_sends_action_and_account(client, tmp_path):
+    a = tmp_path / "a.jpg"
     a.write_bytes(b"A")
-    b.write_bytes(b"B")
-    responses.post(
-        ACTIONS_URL,
-        json={"data": {"links": [{"url": "https://w/a.jpg"}, {"url": "https://w/b.jpg"}]}},
-    )
-    assert client.upload_images([a, b]) == ["https://w/a.jpg", "https://w/b.jpg"]
+    responses.post(ACTIONS_URL, json={"data": {"links": [{"url": "https://w/a.jpg"}]}})
+    assert client.upload_images([a]) == ["https://w/a.jpg"]
     req = responses.calls[0].request
     assert req.headers["Content-Type"].startswith("multipart/form-data")
-    body = req.body
-    assert b'name="action"' in body and b"upload_image" in body
-    assert b'name="account"' in body and b"ACC" in body
-    assert body.count(b'name="file"') == 2
+    assert b'name="action"' in req.body and b"upload_image" in req.body
+    assert b'name="account"' in req.body and b"ACC" in req.body
 
 
 @responses.activate
@@ -83,3 +77,48 @@ def test_timeout_raises_windsor_error(client):
     with pytest.raises(WindsorError) as e:
         client.create_post(["https://x/1.jpg"], "c")
     assert "Windsor'a ulaşılamadı" in str(e.value)
+
+
+@responses.activate
+def test_upload_sends_one_file_per_request(client, tmp_path):
+    a, b = tmp_path / "a.jpg", tmp_path / "b.jpg"
+    a.write_bytes(b"A")
+    b.write_bytes(b"B")
+    responses.post(ACTIONS_URL, json={"url": "https://w/a.jpg"})
+    responses.post(ACTIONS_URL, json={"url": "https://w/b.jpg"})
+    assert client.upload_images([a, b]) == ["https://w/a.jpg", "https://w/b.jpg"]
+    assert len(responses.calls) == 2
+    for call in responses.calls:
+        assert call.request.body.count(b'name="file"') == 1
+
+
+@responses.activate
+def test_2xx_with_error_body_raises(client):
+    responses.post(ACTIONS_URL, json={"success": False, "error": "Media expired"})
+    with pytest.raises(WindsorError) as e:
+        client.create_post(["https://x/1.jpg"], "c")
+    assert "Media expired" in str(e.value)
+
+
+@responses.activate
+def test_timeout_and_5xx_are_ambiguous_4xx_is_not(client):
+    responses.post(ACTIONS_URL, body=requests.Timeout())
+    responses.post(ACTIONS_URL, status=502, body="bad gateway")
+    responses.post(ACTIONS_URL, status=400, json={"error": "x"})
+    flags = []
+    for _ in range(3):
+        with pytest.raises(WindsorError) as e:
+            client.create_post(["https://x/1.jpg"], "c")
+        flags.append(e.value.ambiguous)
+    assert flags == [True, True, False]
+
+
+@responses.activate
+def test_errors_never_contain_api_key(tmp_path):
+    c = WindsorClient("SECRETKEY", "ACC")
+    responses.post(ACTIONS_URL, body=requests.ConnectionError("https://connectors.windsor.ai/?api_key=SECRETKEY"))
+    responses.post(ACTIONS_URL, status=500, body="api_key=SECRETKEY")
+    for _ in range(2):
+        with pytest.raises(WindsorError) as e:
+            c.create_post(["https://x/1.jpg"], "c")
+        assert "SECRETKEY" not in str(e.value)
