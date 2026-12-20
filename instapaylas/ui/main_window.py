@@ -4,7 +4,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Callable
 
-from PySide6.QtCore import QObject, QThread, Qt, Signal
+from PySide6.QtCore import QObject, QRunnable, QThread, QThreadPool, Qt, Signal
 from PySide6.QtGui import QAction, QActionGroup, QIcon
 from PySide6.QtWidgets import (
     QFileDialog,
@@ -25,6 +25,7 @@ from PySide6.QtWidgets import (
 from .. import prefs
 from ..captions import CaptionStore
 from ..config import Config, save_config
+from ..history import HistoryStore
 from ..publisher import MAX_CAPTION, MAX_IMAGES, PublishError, publish, validate
 from ..windsor import WindsorClient
 from . import captions_panel as cp
@@ -82,6 +83,25 @@ class _Worker(QObject):
             self.finished.emit()
 
 
+class _RecordSignals(QObject):
+    done = Signal(str, str)  # (kayıt id, hata mesajı)
+
+
+class _RecordJob(QRunnable):
+    def __init__(self, store: HistoryStore, paths, caption, account_id, post_id) -> None:
+        super().__init__()
+        self.signals = _RecordSignals()
+        self.args = (store, list(paths), caption, account_id, post_id)
+
+    def run(self) -> None:
+        store, paths, caption, account_id, post_id = self.args
+        try:
+            entry = store.record(paths, caption, account_id, post_id)
+            self.signals.done.emit(entry.id, "")
+        except Exception as exc:  # geçmiş kaydı paylaşımı bozmamalı
+            self.signals.done.emit("", str(exc) or "bilinmeyen hata")
+
+
 def _card() -> tuple[QFrame, QVBoxLayout]:
     card = QFrame()
     card.setObjectName("card")
@@ -100,6 +120,9 @@ def _label_row(left: QLabel, right: QLabel) -> QHBoxLayout:
 
 
 class MainWindow(QMainWindow):
+    history_saved = Signal(str)
+    busy_changed = Signal(bool)
+
     def __init__(
         self,
         config: Config,
@@ -113,6 +136,10 @@ class MainWindow(QMainWindow):
         self._busy = False
         self._thread: QThread | None = None
         self.captions = CaptionStore()
+        self.history = HistoryStore()
+        self._pool = QThreadPool(self)
+        self._jobs: list[_RecordJob] = []
+        self._sharing: tuple[list[Path], str, bool] | None = None
 
         self.setWindowTitle("Instagram Paylaş — seckinbutika")
         self.resize(1200, 820)
@@ -390,7 +417,22 @@ class MainWindow(QMainWindow):
         return True
 
     def wait_for_background(self, ms: int = 5000) -> None:
-        """Arka plandaki kayıt işlerinin bitmesini bekler (Task 6'da doldurulur)."""
+        """Arka plandaki geçmiş kayıtlarının bitmesini bekler ve sonuçlarını işler."""
+        self._pool.waitForDone(ms)
+        QApplication.processEvents()
+
+    # --- içerik ---
+    def has_draft(self) -> bool:
+        return bool(self.image_paths) or bool(self.caption_edit.toPlainText().strip())
+
+    def load_post(self, paths: list[Path], caption: str) -> None:
+        if self._busy:
+            return
+        self.image_paths = [Path(p) for p in paths]
+        self._selected = 0
+        self.caption_edit.setPlainText(caption)
+        self.status_label.setText("Hazır")
+        self._images_changed()
 
     # --- durum ---
     def _update_chip(self) -> None:
@@ -427,6 +469,7 @@ class MainWindow(QMainWindow):
     def _set_busy(self, busy: bool) -> None:
         self._busy = busy
         self._refresh()
+        self.busy_changed.emit(busy)
 
     # --- ayarlar ---
     def _open_settings(self) -> bool:
@@ -445,25 +488,30 @@ class MainWindow(QMainWindow):
 
     # --- paylaşım ---
     def _share(self) -> None:
+        self.start_share(list(self.image_paths), self.caption_edit.toPlainText(), from_main=True)
+
+    def start_share(self, paths: list[Path], caption: str, from_main: bool) -> bool:
+        """Paylaşımı başlatır. from_main=False: geçmişten; ana ekrandaki içerik korunur."""
         if self._busy:
-            return
-        caption = self.caption_edit.toPlainText()
+            return False
+        paths = [Path(p) for p in paths]
         try:
-            validate(self.image_paths, caption)
+            validate(paths, caption)
         except PublishError as exc:
             self.status_label.setText(str(exc))
-            return
+            return False
         if not self.config.api_key:
             self.status_label.setText("Önce Windsor API anahtarını gir.")
             if not self._open_settings() or not self.config.api_key:
-                return
+                return False
         client = self.client_factory(self.config)
+        self._sharing = (paths, caption, from_main)
         self._set_busy(True)
         self.steps.set_stage(1)
         self.status_label.setText("Başlıyor…")
 
         self._thread = QThread(self)
-        self._worker = _Worker(list(self.image_paths), caption, client)
+        self._worker = _Worker(list(paths), caption, client)
         self._worker.moveToThread(self._thread)
         self._thread.started.connect(self._worker.run)
         self._worker.progress.connect(self._on_progress)
@@ -472,6 +520,7 @@ class MainWindow(QMainWindow):
         self._worker.finished.connect(self._thread.quit)
         self._thread.finished.connect(self._on_thread_finished)
         self._thread.start()
+        return True
 
     def _on_progress(self, message: str) -> None:
         self.status_label.setText(message)
@@ -485,21 +534,38 @@ class MainWindow(QMainWindow):
             self._thread = None
 
     def _on_success(self, result) -> None:
+        paths, caption, from_main = self._sharing or ([], "", True)
+        self._sharing = None
         try:
-            self.captions.add(self.caption_edit.toPlainText())
+            self.captions.add(caption)
             self.captions_panel.refresh()
         except OSError:
             pass
-        self.caption_edit.clear()
+        if from_main:
+            self.caption_edit.clear()
         self._set_busy(False)
-        self._clear_images()
+        if from_main:
+            self._clear_images()
         self.steps.set_stage(4)
         post_id = _post_id(result)
         self.status_label.setText(
             f"Paylaşıldı ✓ (gönderi ID: {post_id})" if post_id else "Paylaşıldı ✓"
         )
+        job = _RecordJob(self.history, paths, caption, self.config.account_id, post_id)
+        job.setAutoDelete(False)
+        job.signals.done.connect(self._on_recorded)
+        self._jobs.append(job)
+        self._pool.start(job)
+
+    def _on_recorded(self, entry_id: str, error: str) -> None:
+        self._jobs = [j for j in self._jobs if j.signals is not self.sender()]
+        if error:
+            self.status_label.setText(self.status_label.text() + " · geçmişe kaydedilemedi")
+            return
+        self.history_saved.emit(entry_id)
 
     def _on_failure(self, message: str) -> None:
+        self._sharing = None
         self._set_busy(False)
         self.steps.set_stage(0)
         self.status_label.setText(f"Paylaşılamadı: {message}")
@@ -514,4 +580,5 @@ class MainWindow(QMainWindow):
             return
         if self._thread is not None and self._thread.isRunning():
             self._thread.wait(3000)
+        self._pool.waitForDone(5000)
         super().closeEvent(event)

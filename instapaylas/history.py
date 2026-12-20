@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import shutil
+import threading
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
@@ -23,6 +24,7 @@ class HistoryStore:
     def __init__(self, root: Path | None = None) -> None:
         self.root = Path(root) if root else data_dir() / "history"
         self.index = self.root / "index.json"
+        self._lock = threading.RLock()  # kayıt arka planda yapılır
         raw, self.warning = read_json(self.index, [])
         self._items: list[HistoryEntry] = []
         for item in raw:
@@ -59,22 +61,28 @@ class HistoryStore:
             raise
         entry = HistoryEntry(entry_id, now_iso(), str(account_id), caption, names,
                              None if post_id is None else str(post_id))
-        self._items.insert(0, entry)
-        self._save()
+        with self._lock:
+            self._items.insert(0, entry)
+            self._save()
         return entry
 
     def list(self, query: str = "") -> list[HistoryEntry]:
         q = tr_fold(query.strip())
-        return [e for e in self._items if q in tr_fold(e.caption)]
+        with self._lock:
+            return [e for e in self._items if q in tr_fold(e.caption)]
 
     def get(self, id: str) -> HistoryEntry | None:
-        return next((e for e in self._items if e.id == id), None)
+        with self._lock:
+            return next((e for e in self._items if e.id == id), None)
 
     def delete(self, id: str) -> None:
-        entry = self.get(id)
-        if entry:
+        with self._lock:
+            entry = self.get(id)
+            if not entry:
+                return
             self._items.remove(entry)
             self._save()
+        if entry:
             shutil.rmtree(self.root / id, ignore_errors=True)
 
     def image_paths(self, entry: HistoryEntry) -> list[Path]:
