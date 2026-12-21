@@ -1,0 +1,110 @@
+# Yol Haritası ve Kaldığımız Yer
+
+Son güncelleme: 2026-12-21
+
+## Bitenler
+
+| Sürüm | Ne geldi | Belgeler |
+|---|---|---|
+| 1 | Görsel seç, açıklama yaz, Windsor.ai üzerinden Instagram'da paylaş. Paylaşım gerçek kullanımda doğrulandı. | `docs/superpowers/specs/2026-12-20-instagram-paylasim-design.md` |
+| 2 | Yeni arayüz: sürükle-bırak, sıralama, Instagram önizlemesi, adım göstergesi | `…/2026-12-20-yeni-arayuz-design.md` |
+| 3 | Kayıtlı açıklamalar, Geçmiş (Hemen paylaş / Düzenle ve paylaş / Sil), gece/gündüz modu (kullanıcının paletleri) | `…/2026-12-20-aciklama-gecmis-tema-design.md` |
+
+- Çalışma dalı: `claude/serene-wozniak-i51tm9`. Kullanıcı ana dala almak yerine dalı olduğu gibi bırakmayı seçti.
+- Son başarılı derleme: https://github.com/ragipseckintopac/Claude/actions/runs/50679077467 (Artifacts kısmında).
+- Testler: 157, hepsi geçiyor.
+
+Ekran görüntüleri `docs/tasarim/` klasöründe:
+- `uygulama-gunduz.png`
+- `uygulama-gece.png`
+- `gecmis-gunduz.png`
+- `gecmis-gece.png`
+
+## Kullanıcının kararı: planlama böyle çalışacak
+
+1. Çoklu paylaşım ve planlama **bizim programımızda** olacak. Planlar program açıkken çalışır.
+2. Program kapalıyken Windows bildirimi gönderilebiliyorsa "Paylaşım zamanı geldi" bildirimi gider.
+   Gönderilemiyorsa kullanıcı uyarılır.
+
+### Analiz (kullanıcıya anlatıldı)
+
+- **Kapalı program bildirim gönderemez.** Çözüm Windows Görev Zamanlayıcı:
+  - Plan kaydedilince Windows'a bir görev bırakılır.
+  - Saat gelince Windows programı hatırlatma modunda açar ve bildirim gösterir. Bildirime tıklayınca program açılır.
+  - Bunun için bilgisayarın ve kullanıcı oturumunun açık olması gerekir.
+  - Ek dosya gerekmez: bildirim için Qt'nin `QSystemTrayIcon.showMessage` işlevi yeterli.
+- **Bilgisayar kapalı ya da uykudaysa:** Bir sonraki açılışta kaçırılan planlar listelenir ve şu seçenekler sunulur:
+  Şimdi paylaş / Yeni saat / İptal.
+- **Bekleyen planla kapatma:** Program kapatılırken bekleyen plan varsa sorulur:
+  "Kapatırsan yalnızca hatırlatma gelir. Tepsiye küçülteyim mi?"
+- **Dikkat edilecekler:**
+  - Windsor yükleme bağlantıları 30 dakikada geçersiz olur. Görseller paylaşım anında yüklenir; şu anki kod zaten böyle.
+  - Plan kaydedilirken görsellerin kopyası alınır, böylece orijinal dosya taşınsa da plan bozulmaz.
+  - Cevabı belirsiz bir hatada otomatik tekrar deneme yapılmaz (çift paylaşım riski).
+
+## Kullanıcıdan beklenen karar (yarın)
+
+Kullanıcı aşağıdaki öneri listesinden numara seçecek. Ayrıca **4 numara** için karar verecek:
+program kapalıyken gönderi kendiliğinden paylaşılsın mı, yoksa yalnızca hatırlatma mı gelsin?
+
+Önerilen asgari set: **1, 3, 5, 6, 7, 8, 10, 16**.
+
+### Planlama ve çoklu paylaşım
+
+1. **Tepside çalışma:** Pencere kapatılınca program saatin yanına küçülür, planlar çalışmaya devam eder.
+2. **Windows açılınca otomatik başlatma** (isteğe bağlı ayar).
+3. **Görev Zamanlayıcı ile hatırlatma:** Program kapalıyken de bildirim gelir.
+4. **Program kapalıyken otomatik paylaşım:** 3'ün devamı. Windows programı açınca gönderi kendiliğinden paylaşılır. *Karar bekleniyor.*
+5. **Kaçırılan gönderiler ekranı:** Şimdi paylaş / Yeni saat / İptal.
+6. **Akıllı yeniden deneme:** İnternet yoksa sonra tekrar dener. Belirsiz hatada asla tekrar denemez, kullanıcıya sorar.
+7. **Çakışma ve günlük sınır uyarısı:** Aynı saatteki gönderiler birkaç dakika arayla sıraya girer.
+8. **Plan görsellerinin kopyası:** Fotoğraf taşınsa da plan bozulmaz.
+
+### Günlük kullanım
+
+9. **Etiket grupları:** Etiket setleri tek tıkla açıklamanın sonuna eklenir.
+10. **Otomatik taslak:** Program kapansa da yarım iş kaybolmaz.
+11. **Yedekle / geri yükle:** Açıklamalar, geçmiş ve planlar tek dosyada.
+12. **Görsel kalite uyarısı:** Düşük çözünürlükte uyarır.
+13. **Kırpma odağı:** 4:5'e sığdırırken görünecek bölge seçilir.
+
+### Daha büyük işler
+
+14. **En iyi paylaşım saatleri:** Windsor'daki Instagram verilerinden önerilir. Windsor'un bu veriyi verip vermediği doğrulanmalı.
+15. **Etiketleri ilk yoruma yazma:** Windsor'da yorum yazma işlemi var. Programdan REST ile çağrılabildiği doğrulanmalı.
+16. **Kurulum dosyası ve otomatik güncelleme:** SmartScreen uyarısı yalnızca ilk kurulumda çıkar.
+17. **Microsoft Store'da yayın:** Uyarıyı tamamen kaldırır, ayrı bir iş.
+
+## Windows SmartScreen ("bilgisayarınızı korudu") analizi
+
+Uyarının sebebi programın **imzasız olması ve henüz az indirilmiş olması**. Virüs tespiti değil, .exe uzantısıyla da ilgisi yok.
+
+- **Artifact Signing** (eski adıyla Trusted Signing): Bireysel geliştiricilere yalnızca ABD ve Kanada'da açık, Türkiye'den bireysel olarak alınamıyor. İmzalı olsa bile güven zamanla oluşuyor.
+- **EV/OV sertifika:** Yıllık ücretli. Microsoft artık EV sertifikaya da anında güven vermiyor; güven indirildikçe birikiyor.
+- **Microsoft Store:** Bireysel geliştirici kaydı ücretsiz. Store'dan kurulan uygulamada SmartScreen uyarısı çıkmıyor. Gerçek çözüm bu, ancak inceleme süreci var.
+- **Kurulum dosyası ve otomatik güncelleme:** Uyarı yalnızca ilk kurulumda bir kez çıkar. Program kendi indirdiği güncellemelerde Windows engeli tetiklemez.
+  - Tek dosyalık exe yerine klasörlü kurulum, antivirüslerin hatalı uyarı riskini de azaltır.
+  - Dosya Microsoft'a ücretsiz olarak hatalı uyarı diye bildirilebilir.
+- **Önerilen sıra:** önce 16, sonra istenirse 17.
+
+Kaynaklar:
+- https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/code-signing-options
+- https://learn.microsoft.com/windows/apps/package-and-deploy/smartscreen-reputation
+- https://blogs.windows.com/windowsdeveloper/2025/09/10/free-developer-registration-for-individual-developers-on-microsoft-store/
+
+## Daha sonraki adımlar (sırası konuşuldu)
+
+1. Kurulum dosyası, otomatik güncelleme ve program simgesi. Simge fikri: lavanta-mavi yumuşak geçişli zemin üzerinde fotoğraf ve kağıt uçak.
+2. Birden fazla Instagram hesabı: hesap seçici ve her hesap için ayrı Windsor anahtarı ve hesap ID'si.
+3. Çoklu paylaşım ve planlama: yukarıdaki kararlarla.
+
+## Ertelenen küçük konular (son incelemeden)
+
+- `HistoryStore.disk_usage`, yarım (`.part`) bir dosya o sırada kaybolursa hata verebilir.
+- Yarım kalan ya da dizinde olmayan geçmiş klasörleri hiç temizlenmiyor.
+- Geçmiş silme ve açıklama panelindeki kayıt hataları (örneğin disk dolu) yakalanmıyor.
+- Elle bozulmuş `index.json` içindeki `..` gibi bir kimlik, silme sırasında yanlış klasörü hedefleyebilir. Kimliğin biçimi doğrulanmalı.
+- Tema tercihi kaydedilemezse seçim "Sistemle aynı"ya geri dönebiliyor.
+- Bozuk dosya mesajı, yedek alınamadığı durumda da "yedeği alındı" diyor.
+- Onay pencereleri kapandıktan sonra silinmiyor (yalnızca bellek kullanır).
+- Kayıtlı açıklamalar klavyeyle seçilemiyor: düzenle/sil düğmeleri yalnızca fare üstüne gelince çıkıyor, Enter ile seçim yok.

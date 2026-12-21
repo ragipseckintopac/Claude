@@ -1,0 +1,76 @@
+# InstaPaylaş: Claude için proje rehberi
+
+Bu program seckinbutika mağazası için yazılmış bir masaüstü uygulaması. Görselleri ve açıklamayı
+Windsor.ai üzerinden Instagram'da paylaşır.
+
+- Kullanıcı Türkçe yazar. Bütün arayüz metinleri ve kullanıcıya verilen cevaplar Türkçedir.
+- Kullanıcı teknik ayrıntıdan çok sonucu konuşur.
+- Neyin bittiğini ve sırada ne olduğunu `docs/YOL-HARITASI.md` dosyasından oku.
+
+## Kesin kural: çalışan paylaşım çekirdeğine dokunma
+
+Kullanıcı, gerçek paylaşımla doğrulanmış akışın bozulmamasını açıkça istedi. Bu dosyaların
+**davranışı değişmez**:
+
+- `instapaylas/windsor.py`: Windsor istemcisi, yükleme, gönderi oluşturma, hata ayrımı.
+- `instapaylas/publisher.py`: doğrulama, hazırlık, yükleme ve paylaşım sırası.
+- `instapaylas/images.py`: EXIF, 4:5–1.91:1 oranı, 8 MB altı JPEG.
+- `instapaylas/config.py`: API anahtarı ve hesap ID'si (`~/.instapaylas/config.json`).
+
+Yeni özellikler bu dosyaları yalnızca **çağırır**, ayrı modüllerde yazılır. Şu testler
+değiştirilmez ve her zaman geçmelidir: `tests/test_windsor.py`, `tests/test_publisher.py`,
+`tests/test_images.py`, `tests/test_config.py`, `tests/test_ui.py`.
+
+## Çalışma biçimi
+
+- Her yeni davranış önce testle yazılır (TDD: önce kırmızı, sonra yeşil).
+- Büyük işler için önce tasarım (`docs/superpowers/specs/`), sonra plan
+  (`docs/superpowers/plans/`), sonra uygulama, en sonda bağımsız bir inceleme yapılır.
+- API anahtarı hiçbir zaman koda, depoya ya da hata mesajına girmez.
+- Aynı gönderinin iki kez paylaşılmasını önlemek her şeyden önce gelir:
+  - Cevabı belirsiz bir hatada (zaman aşımı, 5xx) otomatik tekrar deneme yapılmaz.
+  - Kullanıcıya "Instagram'da kontrol et" denir.
+- Arayüz değişikliğinden sonra pencerenin ekran görüntüsünü al ve gözünle kontrol et, gündüz ve
+  gece modunun ikisinde de. Testlerin göremediği taşma ve renk hatalarını bu kontrol yakalıyor.
+
+## Komutlar
+
+```bash
+python -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
+QT_QPA_PLATFORM=offscreen .venv/bin/pytest -q      # tüm testler
+.venv/bin/python -m instapaylas                    # programı çalıştır
+```
+
+Linux konteynerde Qt için şu paketler gerekir: `libegl1 libgl1 libxkbcommon0 libfontconfig1 libdbus-1-3`.
+
+Windows exe ve Mac uygulaması GitHub Actions'ta derlenir (`.github/workflows/build.yml`).
+Derleme, çalışılan dala yapılan her gönderimde başlar. Çıktılar çalıştırma sayfasındaki
+Artifacts bölümünde olur.
+
+## Yapı
+
+| Dosya | Görev |
+|---|---|
+| `instapaylas/storage.py` | Veri klasörü (`INSTAPAYLAS_CONFIG` varsa onun klasörü), atomik JSON yazma, bozuk dosyayı `.bozuk-*` olarak yedekleme |
+| `instapaylas/prefs.py` | Tema tercihi (`prefs.json`) |
+| `instapaylas/captions.py` | Kayıtlı açıklamalar (`captions.json`). En son kullanılan en başta durur, arama Türkçe harf duyarsızdır |
+| `instapaylas/history.py` | Geçmiş (`history/index.json` ve `history/<id>/` görsel kopyaları), kilitli, yarım kopyayı (`.part`) siler |
+| `instapaylas/ui/theme.py` | Gündüz ve gece paletleri (`PALETTES`). `COLORS` yerinde güncellenir, değişiklik `theme_notifier().changed` ile duyurulur |
+| `instapaylas/ui/main_window.py` | Ana pencere. Paylaşım `start_share(paths, caption, from_main)` ile başlar; geçmiş kaydı arka planda yapılır |
+| `instapaylas/ui/captions_panel.py` | Kayıtlı açıklamalar paneli ve düzenleme penceresi |
+| `instapaylas/ui/history_dialog.py` | Geçmiş penceresi: Hemen paylaş, Düzenle ve paylaş, Sil |
+| `instapaylas/ui/widgets.py` | Bırakma alanı, küçük resim şeridi, Instagram önizlemesi, adım göstergesi, SVG simgeler |
+| `instapaylas/ui/motion.py` | Solma geçişleri (test ortamında kapalı) |
+
+## Bilinen tuzaklar
+
+- **Satır içi stil taşması:** Bir QLabel'a `setStyleSheet("background: …")` verilirse alt
+  bileşenlerine de geçer. Satır içi stil her zaman objectName ile sınırlandırılır:
+  `QLabel#ad { … }`.
+- **Tema rengi:** `COLORS` sözlüğünü kopyalama, her zaman yerinde oku. Tema değişince yenilenmesi
+  gereken bileşen `theme_notifier().changed` sinyaline **bağlı bir metotla** bağlanır; lambda
+  kullanılmaz, bileşen silinince bağlantı kendiliğinden kopmalı.
+- **Windsor yükleme bağlantıları 30 dakikada geçersiz olur.** Görseller önceden değil, paylaşım
+  anında yüklenir.
+- **Windows SmartScreen uyarısı:** Program imzasız olduğu için ilk açılışta uyarı çıkar.
+  Çözüm seçenekleri `docs/YOL-HARITASI.md` dosyasında.
