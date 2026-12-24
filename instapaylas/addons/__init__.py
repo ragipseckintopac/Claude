@@ -16,7 +16,12 @@ def _tag_bar(window):
     return tag_bar.install(window)
 
 
-ADDONS: list = [("etiket_gruplari", _tag_bar)]
+def _draft_watch(window):
+    from . import draft_watch
+    return draft_watch.install(window)
+
+
+ADDONS: list = [("etiket_gruplari", _tag_bar), ("otomatik_taslak", _draft_watch)]
 
 
 def install_addons(window) -> list[str]:
