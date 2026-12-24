@@ -476,7 +476,7 @@ class MainWindow(QMainWindow):
     # --- durum ---
     def _update_chip(self) -> None:
         if self.config.api_key:
-            dot, text = COLORS["ok"], "@seckinbutika · hazır"
+            dot, text = COLORS["ok"], f"@{getattr(self, 'brand_user', 'seckinbutika')} · hazır"
         else:
             dot, text = COLORS["muted"], "API anahtarı gerekli"
         self.connection_chip.setText(f"<span style='color:{dot}'>●</span>&nbsp; {text}")

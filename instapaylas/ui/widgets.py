@@ -415,7 +415,7 @@ class PostPreview(QFrame):
             f" stop:1 {COLORS['peri']}); border-radius: 16px; border: 2px solid {COLORS['accent']};"
         )
         self._name.setText(
-            "<b>seckinbutika</b><br><span style='color:%s;font-size:11px'>Şimdi</span>" % COLORS["muted"]
+            "<b>%s</b><br><span style='color:%s;font-size:11px'>Şimdi</span>" % (html.escape(getattr(self, "brand_user", "seckinbutika")), COLORS["muted"])
         )
         self.image_label.setStyleSheet(
             f"QLabel#previewImage {{ background: {COLORS['soft']}; color: {COLORS['muted']}; }}"
@@ -466,7 +466,7 @@ class PostPreview(QFrame):
             f" <span style='color:{COLORS['muted']}'>devamı</span>" if len(text) > 90 else ""
         )
         self.caption_label.setText(
-            f"<b>seckinbutika</b> {html.escape(short)}{more}" if text else
+            f"<b>{html.escape(getattr(self, 'brand_user', 'seckinbutika'))}</b> {html.escape(short)}{more}" if text else
             f"<span style='color:{COLORS['muted']}'>Açıklama burada görünecek</span>"
         )
 
