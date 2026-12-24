@@ -11,6 +11,11 @@ log = logging.getLogger(__name__)
 
 
 
+def _profiles(window):
+    from . import profile_bar
+    return profile_bar.install(window)
+
+
 def _tag_bar(window):
     from . import tag_bar
     return tag_bar.install(window)
@@ -21,7 +26,11 @@ def _draft_watch(window):
     return draft_watch.install(window)
 
 
-ADDONS: list = [("etiket_gruplari", _tag_bar), ("otomatik_taslak", _draft_watch)]
+ADDONS: list = [
+    ("hesaplar", _profiles),  # ilk sırada: taslağın açılış mesajının üzerine yazmasın
+    ("etiket_gruplari", _tag_bar),
+    ("otomatik_taslak", _draft_watch),
+]
 
 
 def install_addons(window) -> list[str]:
