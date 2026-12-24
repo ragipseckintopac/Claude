@@ -54,3 +54,13 @@ def test_draft_corrupt_file(tmp_path):
     s = DraftStore(p)
     assert s.load() is None
     assert s.warning and "draft.json okunamadı" in s.warning
+
+
+def test_draft_save_is_flushed_to_disk(tmp_path, images, monkeypatch):
+    import os
+    calls = []
+    real = os.fsync
+    monkeypatch.setattr(os, "fsync", lambda fd: calls.append(fd) or real(fd))
+    DraftStore(tmp_path / "d.json").save(images(1), "x", sharing=True)
+    assert calls
+    assert DraftStore(tmp_path / "d.json").load().sharing is True

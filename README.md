@@ -71,7 +71,7 @@ ya da elektrik gitse bile, bir sonraki açılışta yarım kalan gönderi ekrana
 
 - Bu arada silinmiş bir fotoğraf varsa atlanır ve kaç tanesinin bulunamadığı söylenir.
 - Gönderi başarıyla paylaşılınca taslak kendiliğinden silinir.
-- Program paylaşım sırasında kapandıysa, paylaşmadan önce Instagram'da kontrol etmen için uyarı çıkar.
+- Gönderi daha önce paylaşılmaya çalışıldıysa (paylaşım sırasında kapanma ya da cevabı belirsiz bir hata), paylaşmadan önce Instagram'da kontrol etmen için uyarı çıkar.
 - Fotoğrafların kopyası alınmaz, yalnızca yerleri hatırlanır.
 
 ## Gece / gündüz modu

@@ -1,10 +1,12 @@
 """Otomatik taslak: yarım kalan gönderinin görsel yolları ve açıklaması (arayüzden bağımsız)."""
 from __future__ import annotations
 
+import json
+import os
 from dataclasses import dataclass
 from pathlib import Path
 
-from ..storage import data_dir, now_iso, read_json, write_json
+from ..storage import data_dir, now_iso, read_json
 
 
 @dataclass
@@ -13,6 +15,26 @@ class Draft:
     missing: int
     caption: str
     sharing: bool
+
+
+def _write_durable(path: Path, data) -> None:
+    """Atomik ve diske zorlanmış yazma: elektrik kesilse de kayıt ya eski ya yeni haliyle kalır."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    with open(tmp, "w", encoding="utf-8") as f:
+        f.write(json.dumps(data, ensure_ascii=False, indent=2))
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(tmp, path)
+    if hasattr(os, "O_DIRECTORY"):
+        try:
+            fd = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY)
+            try:
+                os.fsync(fd)
+            finally:
+                os.close(fd)
+        except OSError:
+            pass
 
 
 class DraftStore:
@@ -25,7 +47,7 @@ class DraftStore:
         if not paths and not caption.strip():
             self.clear()
             return
-        write_json(self.path, {
+        _write_durable(self.path, {
             "paths": paths,
             "caption": caption,
             "sharing": bool(sharing),

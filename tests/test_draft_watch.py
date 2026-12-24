@@ -108,7 +108,7 @@ def test_failed_share_keeps_draft(qtbot, images):
     qtbot.waitUntil(lambda: not w._busy, timeout=5000)
     qtbot.wait(20)
     d = DraftStore().load()
-    assert d.paths == paths and d.sharing is False
+    assert d.paths == paths and d.sharing is True  # gönderi paylaşılmış olabilir: uyarı kalır
 
 
 def test_close_flushes(win, images):
@@ -122,3 +122,42 @@ def test_close_flushes(win, images):
 def test_installed_by_install_addons(win):
     assert install_addons(win) == []
     assert "otomatik_taslak" in win._addons
+
+
+def test_failed_share_restores_with_warning(qtbot, images):
+    """Cevabı belirsiz hata: gönderi paylaşılmış olabilir; taslak uyarıyla geri gelmeli."""
+    w = _window(qtbot, FakeClient(error=WindsorError("zaman aşımı", ambiguous=True)))
+    draft_watch.install(w, interval_ms=10_000)
+    paths = images(1)
+    w.add_images(paths)
+    w._share()
+    qtbot.waitUntil(lambda: not w._busy, timeout=5000)
+    qtbot.wait(20)
+    w.close()
+    w2 = _window(qtbot)
+    draft_watch.install(w2, interval_ms=10_000)
+    assert w2.image_paths == paths
+    assert "Instagram'da kontrol et" in w2.status_label.text()
+
+
+def test_warning_dropped_after_content_changes(qtbot, images):
+    DraftStore().save(images(1), "x", sharing=True)
+    w = _window(qtbot)
+    watcher = draft_watch.install(w, interval_ms=10_000)
+    watcher.poll()
+    assert DraftStore().load().sharing is True
+    w.caption_edit.setPlainText("yeni metin")
+    watcher.poll()
+    assert DraftStore().load().sharing is False
+
+
+def test_history_share_leaves_draft_unflagged(win, qtbot, images):
+    watcher = draft_watch.install(win, interval_ms=10_000)
+    win.caption_edit.setPlainText("ana ekran")
+    watcher.poll()
+    assert win.start_share(images(1), "geçmişten", from_main=False)
+    assert DraftStore().load().sharing is False
+    qtbot.waitUntil(lambda: not win._busy, timeout=5000)
+    qtbot.wait(20)
+    d = DraftStore().load()
+    assert d.caption == "ana ekran" and d.sharing is False

@@ -6,7 +6,10 @@ from PySide6.QtCore import QEvent, QObject, QTimer
 from .draft import DraftStore
 
 RESTORED = "Yarım kalan gönderi geri yüklendi."
-SHARE_WARNING = " Program paylaşım sırasında kapanmış; paylaşmadan önce Instagram'da kontrol et."
+SHARE_WARNING = (
+    " Bu gönderi daha önce paylaşılmaya çalışılmış; paylaşılmış olabilir. "
+    "Paylaşmadan önce Instagram'da kontrol et."
+)
 
 
 class DraftWatcher(QObject):
@@ -15,6 +18,8 @@ class DraftWatcher(QObject):
         self.window_ = window
         self.store = store or DraftStore()
         self._last = None
+        # Paylaşılmaya çalışılmış içerik: değişene kadar "kontrol et" uyarısı taşır.
+        self._attempted = None
         self._timer = QTimer(self)
         self._timer.setInterval(interval_ms)
         self._timer.timeout.connect(self.poll)
@@ -25,11 +30,11 @@ class DraftWatcher(QObject):
         w = self.window_
         sharing = getattr(w, "_sharing", None)
         from_main = bool(sharing and sharing[2])
-        return (
-            tuple(str(p) for p in w.image_paths),
-            w.caption_edit.toPlainText(),
-            bool(w._busy) and from_main,
+        content = (tuple(str(p) for p in w.image_paths), w.caption_edit.toPlainText())
+        flagged = (bool(w._busy) and from_main) or (
+            self._attempted is not None and content == self._attempted
         )
+        return content + (flagged,)
 
     def _write(self, snap) -> None:
         paths, caption, sharing = snap
@@ -49,9 +54,14 @@ class DraftWatcher(QObject):
 
     def _on_busy(self, busy: bool) -> None:
         if busy:
+            sharing = getattr(self.window_, "_sharing", None)
+            if sharing and sharing[2]:
+                self._attempted = self._snapshot()[:2]
             self.flush()
         else:
             # Başarıdan sonra görseller bir sonraki satırda temizleniyor: bir olay sonra yaz.
+            # Başarısız paylaşımda içerik ekranda kalır ve "kontrol et" uyarısını taşımaya devam eder:
+            # hata belirsizse gönderi aslında paylaşılmış olabilir.
             QTimer.singleShot(0, self.flush)
 
     def eventFilter(self, obj, event) -> bool:
@@ -72,6 +82,8 @@ class DraftWatcher(QObject):
         if draft.sharing:
             message += SHARE_WARNING
         self.window_.status_label.setText(message)
+        if draft.sharing:
+            self._attempted = self._snapshot()[:2]
         self._last = self._snapshot()
         return True
 
