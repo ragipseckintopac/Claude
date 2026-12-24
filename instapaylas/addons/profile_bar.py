@@ -5,7 +5,7 @@ paylaşım akışı aynı kalır.
 """
 from __future__ import annotations
 
-from PySide6.QtCore import QObject, QSize, Qt, QTimer
+from PySide6.QtCore import QObject, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QAction, QActionGroup, QIcon
 from PySide6.QtWidgets import QLabel, QMenu, QToolButton
 
@@ -59,6 +59,8 @@ class AccountConfirmDialog(_BaseConfirm):
 
 
 class ProfileManager(QObject):
+    changed = Signal()  # hesap listesi ya da etkin hesap değişti
+
     def __init__(self, window, store: ProfileStore, vault) -> None:
         super().__init__(window)
         self.window_ = window
@@ -169,6 +171,7 @@ class ProfileManager(QObject):
         many = len(self.store.list()) > 1
         w.share_button.setText(f"{handle(profile)} · Paylaş" if many else "Paylaş")
         self._build_menu()
+        self.changed.emit()
 
     def _build_menu(self) -> None:
         old = self.button.menu()
