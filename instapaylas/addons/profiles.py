@@ -62,13 +62,16 @@ class ProfileStore:
         self._items, self._active = items, active
 
     def add(self, label: str, username: str, account_id: str, provider: str = "windsor",
-            id: str | None = None, allow_empty_username: bool = False) -> Profile:
+            id: str | None = None, migrated: bool = False) -> Profile:
+        """migrated: eski ayardan taşınan hesap; adı boş, kimliği alışılmadık olabilir."""
         label = _clean_label(label)
-        if username or not allow_empty_username:
+        if username or not migrated:
             username = clean_username(username)
-        account_id = account_id.strip()
+        account_id = account_id.strip().removeprefix("instagram__")
         if not account_id:
             raise ValueError("Hesap ID'si boş olamaz.")
+        if not migrated and not re.fullmatch(r"[0-9]+", account_id):
+            raise ValueError("Hesap ID'si yalnızca rakamlardan oluşur.")
         if any((p.provider, p.account_id) == (provider, account_id) for p in self._items):
             raise ValueError("Bu hesap zaten ekli.")
         profile = Profile(id or new_id(), label, username, account_id, provider)

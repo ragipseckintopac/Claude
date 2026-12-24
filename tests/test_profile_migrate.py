@@ -69,3 +69,9 @@ def test_unrelated_key_not_erased(vault):
     save_config(Config("BASKA", "5"))
     assert pm.migrate(ProfileStore(), vault) == "none"
     assert load_config().api_key == "BASKA"
+
+
+def test_odd_old_account_id_still_migrates(vault):
+    save_config(Config("K", "eski-kimlik"))
+    s = ProfileStore()
+    assert pm.migrate(s, vault) == "done" and s.active().account_id == "eski-kimlik"

@@ -108,6 +108,12 @@ Kaynaklar:
 
 - Pencere en küçük boyutundayken (1060×760) "Sırayı değiştirmek için…" yazısı görsellerin üstüne biniyor. Düzeltmesi çalışan pencerenin kodunda, izin gerekir.
 - Windsor'un hesap listesi adresi gerçek anahtarla henüz denenmedi (belgelerden alındı). Çalışmazsa sihirbaz elle ID girişine düşer.
+- Kasa açılamadı ya da hesap listesi okunamadı uyarısının üzerine açılışta taslak mesajı yazılabiliyor.
+- Disk dolu olduğu için hesap kaydedilemezse de "kasa açılamadı" deniyor.
+- Eski ayardan taşınan, varsayılan olmayan hesabın adı girilmezse her açılışta yeniden soruluyor.
+- Hesap yönetimi penceresinde kaydırma yok; 10'dan fazla hesapta küçük ekrana sığmayabilir.
+- Bilinmeyen ara programlı profilde (yeni sürümden eskiye dönüş) sihirbaz açılmıyor.
+- Derleme, anahtar kasasını yalnızca Windows'ta deniyor; Mac'te denenmedi.
 - `HistoryStore.disk_usage`, yarım (`.part`) bir dosya o sırada kaybolursa hata verebilir.
 - Yarım kalan ya da dizinde olmayan geçmiş klasörleri hiç temizlenmiyor.
 - Geçmiş silme ve açıklama panelindeki kayıt hataları (örneğin disk dolu) yakalanmıyor.

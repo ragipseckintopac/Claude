@@ -40,6 +40,6 @@ def migrate(store, vault) -> str:
     account_id = cfg.account_id.strip() or DEFAULT_ACCOUNT_ID
     ours = account_id == DEFAULT_ACCOUNT_ID
     store.add("seckinbutika" if ours else "Instagram hesabım", "seckinbutika" if ours else "",
-              account_id, id=LEGACY_ID, allow_empty_username=True)
+              account_id, id=LEGACY_ID, migrated=True)
     _blank(cfg)
     return "done"

@@ -239,3 +239,44 @@ def test_confirm_without_profiles_unchanged(qtbot, opened, two, images, win):
     e = win.history.record(images(1), "x", "1", None)
     d = hd.ConfirmShareDialog(e, win.history, None)
     assert d.account_label is None
+
+
+@pytest.fixture
+def old_mode(qtbot, opened, monkeypatch):
+    """Kasa açılamadı: program eski düzende. Ayar penceresi `answer` ile yanıtlanır."""
+    from PySide6.QtWidgets import QDialog
+
+    from instapaylas.addons import vault as vm
+    from instapaylas.ui.settings_dialog import SettingsDialog
+    monkeypatch.setattr(vm, "default_vault", lambda: KeyringVault(MemoryBackend(broken=True)))
+    save_config(Config("ESKI", "5"))
+    w = window(qtbot)
+    pb.install(w)
+
+    def answer(config):
+        monkeypatch.setattr(SettingsDialog, "exec",
+                            lambda self: QDialog.Accepted if config else QDialog.Rejected)
+        monkeypatch.setattr(SettingsDialog, "result_config", lambda self: config)
+        qtbot.mouseClick(w.settings_button, Qt.LeftButton)
+    return w, answer
+
+
+def test_old_mode_new_key_not_written_to_disk(old_mode):
+    w, answer = old_mode
+    answer(Config("YENIGIZLI", "5"))
+    assert w.config == Config("YENIGIZLI", "5")
+    assert load_config() == Config("ESKI", "5")
+    assert w.status_label.text() == (
+        "Anahtar güvenli kasaya kaydedilemedi; yalnızca bu oturumda geçerli.")
+
+
+def test_old_mode_account_change_still_saved(old_mode):
+    w, answer = old_mode
+    answer(Config("ESKI", "6"))
+    assert w.config == load_config() == Config("ESKI", "6")
+
+
+def test_old_mode_cancel(old_mode):
+    w, answer = old_mode
+    answer(None)
+    assert w.config == load_config() == Config("ESKI", "5")

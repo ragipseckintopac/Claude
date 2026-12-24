@@ -86,3 +86,12 @@ def test_clean_username():
     for bad in ("a<b", "a b", "", "ş", "a" * 31):
         with pytest.raises(ValueError, match="Kullanıcı adında yalnızca"):
             clean_username(bad)
+
+
+def test_account_id_prefix_removed_and_digits_only(path):
+    s = ProfileStore(path)
+    assert s.add("A", "a", " instagram__123 ").account_id == "123"
+    with pytest.raises(ValueError, match="zaten ekli"):
+        s.add("B", "b", "123")
+    with pytest.raises(ValueError, match="yalnızca rakam"):
+        s.add("B", "b", "seckinbutika")

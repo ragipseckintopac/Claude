@@ -9,9 +9,10 @@ from PySide6.QtCore import QObject, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QAction, QActionGroup, QIcon
 from PySide6.QtWidgets import QLabel, QMenu, QToolButton
 
-from ..config import Config
+from ..config import Config, load_config, save_config
 from ..ui import history_dialog
 from ..ui.imageutil import tr_upper
+from ..ui.settings_dialog import SettingsDialog
 from ..ui.theme import theme_notifier
 from ..ui.widgets import ICONS, svg_pixmap
 from . import vault as vault_module
@@ -23,6 +24,7 @@ from .vault import VaultError
 LABEL_LIMIT = 24
 BUTTON_LIMIT = 20
 VAULT_FAILED = "Güvenli anahtar kasası açılamadı; program eski düzende çalışıyor."
+SESSION_ONLY = "Anahtar güvenli kasaya kaydedilemedi; yalnızca bu oturumda geçerli."
 _BaseConfirm = history_dialog.ConfirmShareDialog
 
 ICONS.setdefault("user", '<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>')
@@ -260,6 +262,33 @@ class ProfileManager(QObject):
                 manager.rename(profile.id)
 
 
+class OldModeSettings(QObject):
+    """Kasa açılamadığında eski ayar penceresi sürer, ama yeni anahtar düz dosyaya yazılmaz."""
+
+    def __init__(self, window) -> None:
+        super().__init__(window)
+        self.window_ = window
+        window._open_settings = self.open
+        window.settings_button.clicked.disconnect()
+        window.settings_button.clicked.connect(self.open)
+
+    def open(self, *_) -> bool:
+        w = self.window_
+        dialog = SettingsDialog(w.config, w)
+        if not dialog.exec():
+            return False
+        w.config = dialog.result_config()
+        if w.config.api_key == load_config().api_key:
+            try:
+                save_config(w.config)
+            except OSError:
+                w.status_label.setText("Ayarlar kaydedilemedi; yalnızca bu oturumda geçerli.")
+        else:
+            w.status_label.setText(SESSION_ONLY)
+        w._update_chip()
+        return True
+
+
 def install(window) -> ProfileManager | None:
     store, vault = ProfileStore(), vault_module.default_vault()
     try:
@@ -267,6 +296,7 @@ def install(window) -> ProfileManager | None:
     except OSError:
         result = "vault_failed"
     if result == "vault_failed":
+        OldModeSettings(window)
         window.status_label.setText(VAULT_FAILED)
         return None
     manager = ProfileManager(window, store, vault)

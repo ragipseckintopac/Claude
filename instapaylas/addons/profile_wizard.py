@@ -21,10 +21,10 @@ from PySide6.QtWidgets import (
 )
 
 from ..windsor import WindsorError
+from .profile_bar import SESSION_ONLY, shorten
 from .profiles import clean_username
 from .providers import PROVIDERS, get_provider
 
-SESSION_ONLY = "Anahtar güvenli kasaya kaydedilemedi; yalnızca bu oturumda geçerli."
 BUSY = "Paylaşım sürüyor. Bitince yeniden dene."
 
 
@@ -322,5 +322,5 @@ class ProfileWizard(QDialog):
         saved = self.manager.save_key(profile.id, self._key())
         self.manager.apply()
         self.manager.window_.status_label.setText(
-            f"{profile.label} hazır." if saved else SESSION_ONLY)
+            f"{html.escape(shorten(profile.label))} hazır." if saved else SESSION_ONLY)
         self.accept()

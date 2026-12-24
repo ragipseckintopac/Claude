@@ -285,3 +285,15 @@ def test_migrated_nameless_profile_asks_name(qtbot, monkeypatch):
     m = pb.install(w)
     qtbot.waitUntil(lambda: m.store.active().username == "butik", timeout=2000)
     assert "@butik" in w.connection_chip.text()
+
+
+def test_ready_message_plain_and_short(qtbot, mgr, listing):
+    listing["result"] = [Account("1", "bir")]
+    wiz = mgr.open_wizard()
+    wiz.next_button.click()
+    try_key(qtbot, wiz)
+    wiz.next_button.click()
+    wiz.label_edit.setText("<b>x</b>" + "y" * 200)
+    wiz.next_button.click()
+    text = mgr.window_.status_label.text()
+    assert text.startswith("&lt;b&gt;x&lt;/b&gt;") and text.endswith("… hazır.") and len(text) < 60
