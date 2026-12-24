@@ -9,7 +9,14 @@ import logging
 
 log = logging.getLogger(__name__)
 
-ADDONS: list = []
+
+
+def _tag_bar(window):
+    from . import tag_bar
+    return tag_bar.install(window)
+
+
+ADDONS: list = [("etiket_gruplari", _tag_bar)]
 
 
 def install_addons(window) -> list[str]:
