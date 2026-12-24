@@ -13,6 +13,38 @@ def isolated_config(tmp_path, monkeypatch):
     monkeypatch.setenv("INSTAPAYLAS_CONFIG", str(tmp_path / "c.json"))
 
 
+class MemoryBackend:
+    """Bellek içi kasa arka ucu: testler gerçek kasaya dokunmaz."""
+
+    def __init__(self, broken=False):
+        self.data = {}
+        self.broken = broken
+
+    def _check(self):
+        if self.broken:
+            raise RuntimeError("GIZLI")
+
+    def get_password(self, service, name):
+        self._check()
+        return self.data.get((service, name))
+
+    def set_password(self, service, name, value):
+        self._check()
+        self.data[(service, name)] = value
+
+    def delete_password(self, service, name):
+        self._check()
+        del self.data[(service, name)]
+
+
+@pytest.fixture(autouse=True)
+def vault(monkeypatch):
+    from instapaylas.addons import vault as mod
+    v = mod.KeyringVault(MemoryBackend())
+    monkeypatch.setattr(mod, "default_vault", lambda: v)
+    return v
+
+
 @pytest.fixture
 def images(tmp_path):
     counter = [0]

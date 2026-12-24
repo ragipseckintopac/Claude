@@ -35,6 +35,13 @@ jobs:
         if: runner.os == 'Windows'
         run: pyinstaller --noconfirm --noconsole --onefile --name InstagramPaylas -p . instapaylas/__main__.py
 
+      - name: Anahtar kasasını derlenmiş programda dene
+        if: runner.os == 'Windows'
+        run: |
+          pyinstaller --noconfirm --onefile --name KasaKontrol --distpath kontrol -p . scripts/kasa_kontrol.py
+          .\kontrol\KasaKontrol.exe
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
       - name: Mac uygulamasını oluştur
         if: runner.os == 'macOS'
         run: |
