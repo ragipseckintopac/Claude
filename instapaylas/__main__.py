@@ -21,6 +21,7 @@ def main() -> int:
     except AttributeError:
         pass
     window = MainWindow(load_config())
+    from instapaylas.addons import install_addons; install_addons(window)
     window.show()
     return app.exec()
 
