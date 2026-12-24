@@ -20,7 +20,8 @@ from .profiles import Profile, ProfileStore
 from .providers import get_provider
 from .vault import VaultError
 
-LABEL_LIMIT = 28
+LABEL_LIMIT = 24
+BUTTON_LIMIT = 20
 VAULT_FAILED = "Güvenli anahtar kasası açılamadı; program eski düzende çalışıyor."
 _BaseConfirm = history_dialog.ConfirmShareDialog
 
@@ -169,7 +170,8 @@ class ProfileManager(QObject):
         w._update_chip()
         w.preview._recolor()
         many = len(self.store.list()) > 1
-        w.share_button.setText(f"{handle(profile)} · Paylaş" if many else "Paylaş")
+        w.share_button.setText(f"{shorten(handle(profile), BUTTON_LIMIT)} · Paylaş" if many else "Paylaş")
+        w.share_button.setToolTip(f"{handle(profile)} hesabında paylaş" if many else "")
         self._build_menu()
         self.changed.emit()
 

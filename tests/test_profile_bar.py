@@ -196,7 +196,15 @@ def test_label_plain_and_shortened(qtbot, opened, vault):
     pb.install(w)
     label = w.findChild(QLabel, "brandTitle")
     assert label.textFormat() == Qt.PlainText
-    assert label.text().startswith("<b>x</b>") and len(label.text()) == 28 and label.text().endswith("…")
+    assert label.text().startswith("<b>x</b>") and len(label.text()) == 24 and label.text().endswith("…")
+
+
+def test_long_username_shortened_on_button_full_in_tooltip(qtbot, opened, two):
+    ProfileStore().rename(two[0].id, "A", "cokuzunadlidenememagazasi.ist1")
+    w = window(qtbot)
+    pb.install(w)
+    assert w.share_button.text() == "@cokuzunadlidenemem… · Paylaş"
+    assert "@cokuzunadlidenememagazasi.ist1" in w.share_button.toolTip()
 
 
 def test_unknown_provider_does_not_crash(qtbot, opened, vault):

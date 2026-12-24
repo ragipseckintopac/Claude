@@ -15,7 +15,7 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 
-from .profile_bar import shorten
+from .profile_bar import LABEL_LIMIT, shorten
 from .providers import PROVIDERS
 
 
@@ -67,7 +67,7 @@ class _Row(QFrame):
         self._dialog, self._id = dialog, profile.id
         self.name_label = QLabel(shorten(profile.label))
         self.name_label.setTextFormat(Qt.PlainText)
-        self.name_label.setToolTip(profile.label if len(profile.label) > 28 else "")
+        self.name_label.setToolTip(profile.label if len(profile.label) > LABEL_LIMIT else "")
         provider = PROVIDERS.get(profile.provider)
         parts = [f"@{profile.username}" if profile.username else "Kullanıcı adı yok",
                  provider.name if provider else profile.provider]
@@ -107,7 +107,7 @@ class ManageDialog(QDialog):
         self.manager = manager
         self.rows: dict[str, _Row] = {}
         self.setWindowTitle("Hesaplar")
-        self.setMinimumWidth(600)
+        self.setMinimumWidth(740)
         self._list = QVBoxLayout()
         self._list.setSpacing(10)
         self.add_button = QPushButton("Hesap ekle")

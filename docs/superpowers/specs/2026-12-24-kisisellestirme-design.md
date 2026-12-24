@@ -1,6 +1,6 @@
 # Kişiselleştirme: hesap ve ara program profilleri — Tasarım
 
-Tarih: 2026-12-24 · Durum: onay bekliyor
+Tarih: 2026-12-24 · Durum: onaylandı ve uygulandı
 
 ## Amaç
 

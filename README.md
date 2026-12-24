@@ -1,7 +1,7 @@
 # Instagram Paylaş
 
-Bilgisayarındaki fotoğrafları seçip açıklama yazarak **seckinbutika** Instagram
-hesabında paylaşmanı sağlayan masaüstü uygulaması. Paylaşım Windsor.ai üzerinden yapılır.
+Bilgisayarındaki fotoğrafları seçip açıklama yazarak Instagram hesabında paylaşmanı sağlayan
+masaüstü uygulaması. Paylaşım, abone olduğun ara program (Windsor.ai) üzerinden yapılır.
 
 ## Kurulum
 
@@ -17,14 +17,29 @@ pip install -r requirements.txt
 python -m instapaylas
 ```
 
-## İlk ayar (bir kez)
+## İlk kurulum (bir kez)
 
-1. Windsor.ai'de **Settings → API Access** bölümüne gir, yazma işlemlerini (write actions) aç
-   ve API anahtarını kopyala.
-2. Uygulamada sağ üstteki **⚙** butonuna bas, API anahtarını yapıştır, **Kaydet**.
-   Instagram hesap ID'si hazır gelir (`17841480675685598`).
+Program ilk açılışta 3 adımlık bir sihirbaz gösterir:
 
-Ayarlar bilgisayarında `~/.instapaylas/config.json` dosyasında saklanır.
+1. **Ara program:** Abone olduğun servisi seç (şimdilik Windsor.ai).
+2. **API anahtarı:** Windsor.ai'de **Settings → API Access** bölümünde yazma işlemlerini (write actions)
+   aç, anahtarı kopyalayıp yapıştır ve **Bağlantıyı dene**'ye bas. Deneme hiçbir şey paylaşmaz.
+3. **Instagram hesabı:** Listeden hesabını seç, mağaza adını yaz, **Bitir**.
+
+Hesap listesi alınamazsa hesap ID'si elle yazılabilir. Programı eskiden beri kullanıyorsan sihirbaz
+çıkmaz: mevcut hesabın ve anahtarın kendiliğinden yeni düzene taşınır.
+
+## Hesaplar
+
+Üstteki kişi simgesinden hesap değiştirir, **Hesap ekle** ya da **Hesapları yönet** dersin.
+
+- Hesap değişince ekrandaki görseller ve açıklama kalır.
+- Birden fazla hesap varsa Paylaş düğmesinde gönderinin gideceği hesap yazar. Geçmişten paylaşırken de hedef hesap gösterilir.
+- Kayıtlı açıklamalar, etiket grupları ve taslak bütün hesaplarda ortaktır.
+- Hesabı silmek anahtarını da siler. Geçmiş ve Instagram'daki gönderiler kalır.
+
+API anahtarları işletim sisteminin güvenli kasasında saklanır (Windows Kimlik Bilgileri Yöneticisi,
+Mac'te Anahtar Zinciri). Kasa kullanılamazsa yeni anahtar yalnızca program açıkken hatırlanır.
 
 ## Kullanım
 
@@ -80,7 +95,7 @@ ya da elektrik gitse bile, bir sonraki açılışta yarım kalan gönderi ekrana
 
 ## Veriler nerede?
 
-Ayarlar, kayıtlı açıklamalar, etiket grupları, taslak, geçmiş ve görsel kopyaları senin bilgisayarında `~/.instapaylas/` klasöründe durur. Windows'ta bu klasör `C:\Users\<ad>\.instapaylas` olur.
+Hesap listesi (anahtarlar hariç), kayıtlı açıklamalar, etiket grupları, taslak, geçmiş ve görsel kopyaları senin bilgisayarında `~/.instapaylas/` klasöründe durur. Windows'ta bu klasör `C:\Users\<ad>\.instapaylas` olur.
 
 ## Sınırlar
 

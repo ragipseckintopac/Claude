@@ -1,6 +1,6 @@
 # Yol Haritası ve Kaldığımız Yer
 
-Son güncelleme: 2026-12-21
+Son güncelleme: 2026-12-24
 
 ## Bitenler
 
@@ -10,10 +10,11 @@ Son güncelleme: 2026-12-21
 | 2 | Yeni arayüz: sürükle-bırak, sıralama, Instagram önizlemesi, adım göstergesi | `…/2026-12-20-yeni-arayuz-design.md` |
 | 3 | Kayıtlı açıklamalar, Geçmiş (Hemen paylaş / Düzenle ve paylaş / Sil), gece/gündüz modu (kullanıcının paletleri) | `…/2026-12-20-aciklama-gecmis-tema-design.md` |
 | 4 | Etiket grupları ve otomatik taslak (eklenti olarak, çalışan koda dokunmadan) | `…/2026-12-24-etiket-gruplari-taslak-design.md` |
+| 5 | Kişiselleştirme: hesap profilleri, kurulum sihirbazı, hesap seçici, güvenli anahtar kasası (ticari planın 1. aşaması) | `…/2026-12-24-kisisellestirme-design.md` |
 
 - Çalışma dalı: `claude/serene-wozniak-i51tm9`. Kullanıcı ana dala almak yerine dalı olduğu gibi bırakmayı seçti.
 - Son başarılı derleme: https://github.com/ragipseckintopac/Claude/actions/runs/50679077467 (Artifacts kısmında).
-- Testler: 201, hepsi geçiyor.
+- Ticari plan ve sıradaki aşamalar: `docs/TICARI-PLAN.md`.
 
 Ekran görüntüleri `docs/tasarim/` klasöründe:
 - `uygulama-gunduz.png`
@@ -22,6 +23,8 @@ Ekran görüntüleri `docs/tasarim/` klasöründe:
 - `gecmis-gece.png`
 - `etiket-gunduz.png`
 - `etiket-gece.png`
+- `sihirbaz-gunduz.png`, `sihirbaz-gece.png`
+- `hesaplar-gunduz.png`, `hesaplar-gece.png`
 
 ## Kullanıcının kararı: planlama böyle çalışacak
 
@@ -98,11 +101,13 @@ Kaynaklar:
 ## Daha sonraki adımlar (sırası konuşuldu)
 
 1. Kurulum dosyası, otomatik güncelleme ve program simgesi. Simge fikri: lavanta-mavi yumuşak geçişli zemin üzerinde fotoğraf ve kağıt uçak.
-2. Birden fazla Instagram hesabı: hesap seçici ve her hesap için ayrı Windsor anahtarı ve hesap ID'si.
+2. ✅ Birden fazla Instagram hesabı (2026-12-24).
 3. Çoklu paylaşım ve planlama: yukarıdaki kararlarla.
 
 ## Ertelenen küçük konular (son incelemeden)
 
+- Pencere en küçük boyutundayken (1060×760) "Sırayı değiştirmek için…" yazısı görsellerin üstüne biniyor. Düzeltmesi çalışan pencerenin kodunda, izin gerekir.
+- Windsor'un hesap listesi adresi gerçek anahtarla henüz denenmedi (belgelerden alındı). Çalışmazsa sihirbaz elle ID girişine düşer.
 - `HistoryStore.disk_usage`, yarım (`.part`) bir dosya o sırada kaybolursa hata verebilir.
 - Yarım kalan ya da dizinde olmayan geçmiş klasörleri hiç temizlenmiyor.
 - Geçmiş silme ve açıklama panelindeki kayıt hataları (örneğin disk dolu) yakalanmıyor.

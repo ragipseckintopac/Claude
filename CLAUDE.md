@@ -1,7 +1,7 @@
 # InstaPaylaş: Claude için proje rehberi
 
-Bu program seckinbutika mağazası için yazılmış bir masaüstü uygulaması. Görselleri ve açıklamayı
-Windsor.ai üzerinden Instagram'da paylaşır.
+Bu program seckinbutika mağazası için yazılmış, başka butiklere de satılması planlanan bir masaüstü
+uygulaması (`docs/TICARI-PLAN.md`). Görselleri ve açıklamayı Windsor.ai üzerinden Instagram'da paylaşır.
 
 - Kullanıcı Türkçe yazar. Bütün arayüz metinleri ve kullanıcıya verilen cevaplar Türkçedir.
 - Kullanıcı teknik ayrıntıdan çok sonucu konuşur.
@@ -21,7 +21,9 @@ Yeni özellikler bu dosyaları yalnızca **çağırır**, ayrı modüllerde yaz�
 
 Kullanıcı 2026-12-24'te kuralı genişletti: çalışan programın **hiçbir** dosyasında kod değişikliği
 yapılmaz (arayüz dahil). Yeni özellikler `instapaylas/addons/` altında eklenti olarak yazılır ve
-pencereye dışarıdan bağlanır. Şu testler
+pencereye dışarıdan bağlanır. Bugüne kadarki izinli istisnalar: `__main__.py`'de eklentileri çağıran
+satır ve ekrandaki mağaza adını `brand_user` özelliğinden okuyan 3 satır (`main_window.py`, `widgets.py`).
+Yeni bir istisna için kullanıcıdan izin alınır. Şu testler
 değiştirilmez ve her zaman geçmelidir: `tests/test_windsor.py`, `tests/test_publisher.py`,
 `tests/test_images.py`, `tests/test_config.py`, `tests/test_ui.py`.
 
@@ -68,6 +70,11 @@ Artifacts bölümünde olur.
 | `instapaylas/addons/__init__.py` | Eklentiler: `install_addons(window)` çalışan pencereye dışarıdan bağlanır, hata yutar. `__main__.py`'deki tek satırla çağrılır |
 | `instapaylas/addons/tag_groups.py`, `tag_bar.py` | Etiket grupları (`tag_groups.json`) ve açıklama altındaki düğme satırı |
 | `instapaylas/addons/draft.py`, `draft_watch.py` | Otomatik taslak (`draft.json`): saniyede bir kaydeder, açılışta geri yükler, paylaşınca siler |
+| `instapaylas/addons/vault.py` | API anahtarları: işletim sisteminin kasası (`keyring`). Testlerde bellek içi kasa kullanılır |
+| `instapaylas/addons/profiles.py`, `profile_migrate.py` | Hesap profilleri (`profiles.json`, anahtarsız) ve eski `config.json`'dan taşıma |
+| `instapaylas/addons/profile_bar.py` | Hesap seçici. Etkin profili `window.config` ve `client_factory`'ye bağlar |
+| `instapaylas/addons/profile_wizard.py`, `profile_manage.py` | Kurulum sihirbazı ve hesap yönetimi |
+| `instapaylas/addons/providers/` | Ara programlar. Yeni biri eklenirken `__init__.py`'deki kurallara uyulur |
 
 ## Bilinen tuzaklar
 
@@ -79,5 +86,7 @@ Artifacts bölümünde olur.
   kullanılmaz, bileşen silinince bağlantı kendiliğinden kopmalı.
 - **Windsor yükleme bağlantıları 30 dakikada geçersiz olur.** Görseller önceden değil, paylaşım
   anında yüklenir.
+- **İstek adresi anahtarı taşır:** Windsor'a giden adresin içinde `api_key` var. Ağ hatasının metni
+  kullanıcıya ya da günlüğe yazılmaz, `raise … from None` kullanılır.
 - **Windows SmartScreen uyarısı:** Program imzasız olduğu için ilk açılışta uyarı çıkar.
   Çözüm seçenekleri `docs/YOL-HARITASI.md` dosyasında.

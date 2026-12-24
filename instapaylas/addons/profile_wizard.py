@@ -103,6 +103,7 @@ class ProfileWizard(QDialog):
     def _provider_page(self) -> QWidget:
         page = QWidget()
         self.provider_combo = QComboBox()
+        self.provider_combo.setMinimumHeight(34)
         for provider in PROVIDERS.values():
             self.provider_combo.addItem(provider.name, provider.id)
         if self.profile:
