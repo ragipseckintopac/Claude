@@ -17,7 +17,11 @@ Kullanıcı, gerçek paylaşımla doğrulanmış akışın bozulmamasını açı
 - `instapaylas/images.py`: EXIF, 4:5–1.91:1 oranı, 8 MB altı JPEG.
 - `instapaylas/config.py`: API anahtarı ve hesap ID'si (`~/.instapaylas/config.json`).
 
-Yeni özellikler bu dosyaları yalnızca **çağırır**, ayrı modüllerde yazılır. Şu testler
+Yeni özellikler bu dosyaları yalnızca **çağırır**, ayrı modüllerde yazılır.
+
+Kullanıcı 2026-12-24'te kuralı genişletti: çalışan programın **hiçbir** dosyasında kod değişikliği
+yapılmaz (arayüz dahil). Yeni özellikler `instapaylas/addons/` altında eklenti olarak yazılır ve
+pencereye dışarıdan bağlanır. Şu testler
 değiştirilmez ve her zaman geçmelidir: `tests/test_windsor.py`, `tests/test_publisher.py`,
 `tests/test_images.py`, `tests/test_config.py`, `tests/test_ui.py`.
 
@@ -61,6 +65,9 @@ Artifacts bölümünde olur.
 | `instapaylas/ui/history_dialog.py` | Geçmiş penceresi: Hemen paylaş, Düzenle ve paylaş, Sil |
 | `instapaylas/ui/widgets.py` | Bırakma alanı, küçük resim şeridi, Instagram önizlemesi, adım göstergesi, SVG simgeler |
 | `instapaylas/ui/motion.py` | Solma geçişleri (test ortamında kapalı) |
+| `instapaylas/addons/__init__.py` | Eklentiler: `install_addons(window)` çalışan pencereye dışarıdan bağlanır, hata yutar. `__main__.py`'deki tek satırla çağrılır |
+| `instapaylas/addons/tag_groups.py`, `tag_bar.py` | Etiket grupları (`tag_groups.json`) ve açıklama altındaki düğme satırı |
+| `instapaylas/addons/draft.py`, `draft_watch.py` | Otomatik taslak (`draft.json`): saniyede bir kaydeder, açılışta geri yükler, paylaşınca siler |
 
 ## Bilinen tuzaklar
 

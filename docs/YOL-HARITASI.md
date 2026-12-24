@@ -9,16 +9,19 @@ Son güncelleme: 2026-12-21
 | 1 | Görsel seç, açıklama yaz, Windsor.ai üzerinden Instagram'da paylaş. Paylaşım gerçek kullanımda doğrulandı. | `docs/superpowers/specs/2026-12-20-instagram-paylasim-design.md` |
 | 2 | Yeni arayüz: sürükle-bırak, sıralama, Instagram önizlemesi, adım göstergesi | `…/2026-12-20-yeni-arayuz-design.md` |
 | 3 | Kayıtlı açıklamalar, Geçmiş (Hemen paylaş / Düzenle ve paylaş / Sil), gece/gündüz modu (kullanıcının paletleri) | `…/2026-12-20-aciklama-gecmis-tema-design.md` |
+| 4 | Etiket grupları ve otomatik taslak (eklenti olarak, çalışan koda dokunmadan) | `…/2026-12-24-etiket-gruplari-taslak-design.md` |
 
 - Çalışma dalı: `claude/serene-wozniak-i51tm9`. Kullanıcı ana dala almak yerine dalı olduğu gibi bırakmayı seçti.
 - Son başarılı derleme: https://github.com/ragipseckintopac/Claude/actions/runs/50679077467 (Artifacts kısmında).
-- Testler: 157, hepsi geçiyor.
+- Testler: 201, hepsi geçiyor.
 
 Ekran görüntüleri `docs/tasarim/` klasöründe:
 - `uygulama-gunduz.png`
 - `uygulama-gece.png`
 - `gecmis-gunduz.png`
 - `gecmis-gece.png`
+- `etiket-gunduz.png`
+- `etiket-gece.png`
 
 ## Kullanıcının kararı: planlama böyle çalışacak
 
@@ -44,7 +47,7 @@ Ekran görüntüleri `docs/tasarim/` klasöründe:
 
 ## Kullanıcıdan beklenen karar (yarın)
 
-Kullanıcı aşağıdaki öneri listesinden numara seçecek. Ayrıca **4 numara** için karar verecek:
+9 ve 10 bitti (2026-12-24). Kullanıcı kalan numaralardan seçecek. Ayrıca **4 numara** için karar verecek:
 program kapalıyken gönderi kendiliğinden paylaşılsın mı, yoksa yalnızca hatırlatma mı gelsin?
 
 Önerilen asgari set: **1, 3, 5, 6, 7, 8, 10, 16**.
@@ -62,8 +65,8 @@ program kapalıyken gönderi kendiliğinden paylaşılsın mı, yoksa yalnızca 
 
 ### Günlük kullanım
 
-9. **Etiket grupları:** Etiket setleri tek tıkla açıklamanın sonuna eklenir.
-10. **Otomatik taslak:** Program kapansa da yarım iş kaybolmaz.
+9. ✅ **Etiket grupları:** Etiket setleri tek tıkla açıklamanın sonuna eklenir.
+10. ✅ **Otomatik taslak:** Program kapansa da yarım iş kaybolmaz.
 11. **Yedekle / geri yükle:** Açıklamalar, geçmiş ve planlar tek dosyada.
 12. **Görsel kalite uyarısı:** Düşük çözünürlükte uyarır.
 13. **Kırpma odağı:** 4:5'e sığdırırken görünecek bölge seçilir.

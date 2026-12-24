@@ -54,13 +54,33 @@ Açıklama kartındaki **Kayıtlı açıklamalar** düğmesi, açıklama kutusun
 
 Görsellerin bir kopyası saklandığı için, orijinal dosyayı silsen bile tekrar paylaşabilirsin.
 
+## Etiket grupları
+
+Açıklama kutusunun altındaki **+ Etiket grubu** düğmesiyle sık kullandığın etiketleri ya da sabit
+cümleleri (örneğin "Sipariş için DM 📩") bir ada kaydedersin. Sonra o gruba tek tıklayınca içeriği
+açıklamanın sonuna eklenir:
+
+- Açıklamada zaten olan etiketler ve cümleler ikinci kez eklenmez.
+- Toplam etiket 30'u geçecekse önce sorulur.
+- Bir gruba sağ tıklayınca **Düzenle** ve **Sil** çıkar.
+
+## Otomatik taslak
+
+Seçtiğin görseller ve yazdığın açıklama birkaç saniyede bir kendiliğinden kaydedilir. Program kapansa
+ya da elektrik gitse bile, bir sonraki açılışta yarım kalan gönderi ekrana geri gelir.
+
+- Bu arada silinmiş bir fotoğraf varsa atlanır ve kaç tanesinin bulunamadığı söylenir.
+- Gönderi başarıyla paylaşılınca taslak kendiliğinden silinir.
+- Program paylaşım sırasında kapandıysa, paylaşmadan önce Instagram'da kontrol etmen için uyarı çıkar.
+- Fotoğrafların kopyası alınmaz, yalnızca yerleri hatırlanır.
+
 ## Gece / gündüz modu
 
 Üstteki güneş/ay simgesinden **Gündüz**, **Gece** ya da **Sistemle aynı** seçilir. Seçimin hatırlanır.
 
 ## Veriler nerede?
 
-Ayarlar, kayıtlı açıklamalar, geçmiş ve görsel kopyaları senin bilgisayarında `~/.instapaylas/` klasöründe durur. Windows'ta bu klasör `C:\Users\<ad>\.instapaylas` olur.
+Ayarlar, kayıtlı açıklamalar, etiket grupları, taslak, geçmiş ve görsel kopyaları senin bilgisayarında `~/.instapaylas/` klasöründe durur. Windows'ta bu klasör `C:\Users\<ad>\.instapaylas` olur.
 
 ## Sınırlar
 
