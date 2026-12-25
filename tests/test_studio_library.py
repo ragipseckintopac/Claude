@@ -36,7 +36,7 @@ def panel(qtbot):
 def test_scan_filters_sorts_searches(folder):
     a, b, c = put(folder, "elbise_1.jpg", 5), put(folder, "Etek.PNG", 1), put(folder, "şal.webp", 9)
     (folder / "not.txt").write_text("x")
-    (folder / "._elbise.jpg").write_text("mac artığı")
+    (folder / "._elbise.jpg").write_text("x")
     (folder / "a.heic").write_text("x")
     (folder / "b.HEIF").write_text("x")
     (folder / "alt").mkdir()
@@ -172,3 +172,15 @@ def test_templates_tab(panel, qtbot):
     assert set(panel.template_delete_buttons) == {"t2"}
     panel.template_delete_buttons["t2"].click()
     assert removed == ["t2"]
+
+
+def test_half_copied_photo_recovers(panel, folder, qtbot):
+    path = folder / "yeni.jpg"
+    path.write_bytes(b"yarim")
+    panel.set_folder(folder)
+    model = panel.folder_grid.model()
+    qtbot.waitUntil(lambda: model.data(model.index(0), lib.BROKEN) is True)
+    put(folder, "yeni.jpg")
+    panel.refresh()
+    qtbot.waitUntil(lambda: model.data(model.index(0), lib.BROKEN) is False
+                    and model.data(model.index(0), Qt.DecorationRole) is not None)

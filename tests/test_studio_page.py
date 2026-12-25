@@ -316,7 +316,7 @@ def test_export_story_size_and_no_overwrite(page, photos, tmp_path, qtbot, monke
         assert im.size == (1080, 1920)
     with Image.open(out / "urun_00-gonderi.jpg") as im:
         assert im.size == (300, 300)
-    assert "kaydedildi" in page.status.text() and page.window_.image_paths == []
+    assert "kaydedildi" in page.notice.text() and page.window_.image_paths == []
 
 
 def test_disk_full_keeps_edit(page, win, photos, qtbot, monkeypatch):
@@ -328,7 +328,7 @@ def test_disk_full_keeps_edit(page, win, photos, qtbot, monkeypatch):
     page.add_current()
     qtbot.waitUntil(lambda: not page.rendering)
     assert win.image_paths == [] and page.session.recipe.light == 80
-    assert "kaydedilemedi" in page.status.text()
+    assert "kaydedilemedi" in page.notice.text()
 
 
 def test_photo_vanishing_before_add(page, win, photos, qtbot):
@@ -336,7 +336,7 @@ def test_photo_vanishing_before_add(page, win, photos, qtbot):
     photos[0].unlink()
     page.add_current()
     qtbot.waitUntil(lambda: not page.rendering)
-    assert win.image_paths == [] and "açılamadı" in page.status.text()
+    assert win.image_paths == [] and "açılamadı" in page.notice.text()
 
 
 def test_delete_refused_when_in_post(page, win, photos, qtbot, monkeypatch):
@@ -408,3 +408,133 @@ def test_avatar_choice(page, win, photos, monkeypatch):
 def test_classic_requested(page, qtbot):
     with qtbot.waitSignal(page.classic_requested):
         page.classic_button.click()
+
+
+# --- bağımsız incelemede bulunanlar ---
+def slow_render(monkeypatch):
+    gate, real = threading.Event(), mod.render
+    monkeypatch.setattr(mod, "render", lambda *a: gate.wait(5) and real(*a))
+    return gate
+
+
+def count_shares(win):
+    calls, real = [], win.start_share
+    win.start_share = lambda *a, **k: calls.append(a) or real(*a, **k)
+    return calls
+
+
+def test_edit_on_another_post_photo_is_asked(page, win, photos, qtbot, monkeypatch):
+    add(page, qtbot, photos[0])
+    add(page, qtbot, photos[1])
+    page.open_path(photos[0])
+    page.session.set(light=80)
+    page.open_path(photos[1])
+    asked, calls = answer(monkeypatch, "cancel"), count_shares(win)
+    page.share()
+    assert asked == [1] and calls == [] and page.session.photo == photos[0]
+    assert page.session.recipe.light == 80
+
+
+def test_all_waiting_edits_are_added_before_share(page, win, photos, qtbot, monkeypatch):
+    for p in photos[:2]:
+        add(page, qtbot, p)
+    old = list(win.image_paths)
+    for p in photos[:2]:
+        page.open_path(p)
+        page.session.set(light=80)
+    asked, calls = answer(monkeypatch, "add"), count_shares(win)
+    page.share()
+    qtbot.waitUntil(lambda: bool(calls))
+    wait_shared(win, qtbot)
+    assert len(asked) == 2 and len(calls) == 1 and not set(calls[0][0]) & set(old)
+
+
+def test_square_crop_of_raw_photo_is_remembered(page, win, photos):
+    win.add_images(photos[:2])
+    page.open_path(photos[0])
+    page.session.set_ratio("1:1")
+    page.open_path(photos[1])
+    page.open_path(photos[0])
+    assert page.session.recipe.feed.ratio == "1:1" and page.unsaved()
+
+
+def test_caption_limits_hold_with_empty_post(page, win, photos, qtbot, monkeypatch):
+    page.open_path(photos[0])
+    page.caption_edit.setPlainText(" ".join(f"#e{i}" for i in range(35)))
+    assert not page.share_button.isEnabled()
+    answer(monkeypatch, "add")
+    calls = count_shares(win)
+    page.share()
+    qtbot.wait(100)
+    qtbot.waitUntil(lambda: not page.rendering)
+    assert calls == [] and "30" in page.status.text()
+
+
+def test_change_while_preparing_cancels_the_share(page, win, photos, qtbot, monkeypatch):
+    add(page, qtbot, photos[0])
+    page.open_path(photos[1])
+    gate, calls = slow_render(monkeypatch), count_shares(win)
+    answer(monkeypatch, "add")
+    page.share()
+    win.caption_edit.setPlainText("başka yazı")
+    gate.set()
+    qtbot.waitUntil(lambda: not page.rendering)
+    assert calls == [] and len(win.image_paths) == 2 and "paylaşılmadı" in page.notice.text()
+
+
+def test_account_change_while_preparing_cancels_the_share(page, win, photos, qtbot, monkeypatch):
+    gate, calls = slow_render(monkeypatch), count_shares(win)
+    answer(monkeypatch, "add")
+    page.open_path(photos[0])
+    page.share()
+    assert page.rendering and not page.account_button.isEnabled() and page.strip.locked
+    win.config = type(win.config)(win.config.api_key, "999")
+    gate.set()
+    qtbot.waitUntil(lambda: not page.rendering)
+    assert calls == []
+
+
+def test_post_replaced_while_preparing_is_left_alone(page, win, photos, qtbot, monkeypatch):
+    add(page, qtbot, photos[0])
+    page.session.set(light=80)
+    gate, calls = slow_render(monkeypatch), count_shares(win)
+    answer(monkeypatch, "add")
+    page.share()
+    win.load_post([photos[5]], "eski gönderi")
+    gate.set()
+    qtbot.waitUntil(lambda: not page.rendering)
+    assert win.image_paths == [photos[5]] and calls == []
+    assert "Hazırladıklarım" in page.notice.text()
+
+
+def test_removed_photo_does_not_come_back(page, win, photos, qtbot, monkeypatch):
+    add(page, qtbot, photos[0])
+    page.session.set(light=80)
+    gate = slow_render(monkeypatch)
+    page.add_current()
+    win._remove_image(0)
+    gate.set()
+    qtbot.waitUntil(lambda: not page.rendering)
+    assert win.image_paths == []
+
+
+def test_check_instagram_warning_is_not_overwritten(page, win, photos, tmp_path, qtbot, monkeypatch):
+    add(page, qtbot, photos[0])
+    warning = "Paylaşılamadı: Gönderi yine de paylaşılmış olabilir; Instagram'da kontrol et."
+    win.status_label.setText(warning)
+    monkeypatch.setattr(QFileDialog, "getExistingDirectory", lambda *a, **k: str(tmp_path))
+    page.export("feed")
+    qtbot.waitUntil(lambda: not page.rendering)
+    page.open_path(tmp_path / "yok.jpg")
+    page.session.set(light=80)
+    add(page, qtbot)
+    assert page.status.text() == warning
+
+
+def test_export_locked_while_sharing(page, win, client, photos, qtbot):
+    add(page, qtbot, photos[0])
+    client.gate = threading.Event()
+    page.share()
+    assert not page.save_button.isEnabled()
+    client.gate.set()
+    wait_shared(win, qtbot)

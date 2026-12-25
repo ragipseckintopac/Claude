@@ -164,3 +164,44 @@ def test_control_script(tmp_path):
     assert run.returncode == 0
     with Image.open(out) as im:
         assert im.size == (1080, 1920)
+
+
+def test_close_is_refused_while_a_share_is_pending(win, client, images, qtbot, monkeypatch):
+    from instapaylas.addons.studio import page as page_mod
+    addons.install_addons(win)
+    with_account(win, client)
+    win.show()
+    page = win.studio_page
+    page.open_path(images(1)[0])
+    monkeypatch.setattr(page_mod, "ask_unsaved", lambda *a, **k: "add")
+    page.share()
+    assert page.rendering and win.close() is False and win.isVisible()
+    assert "kapat" in page.status.text()
+    qtbot.waitUntil(lambda: client.posted is not None)
+    wait_shared(win, qtbot)
+
+
+def test_photo_added_just_before_close_is_in_the_draft(win, images, qtbot):
+    addons.install_addons(win)
+    page = win.studio_page
+    page.open_path(images(1)[0])
+    page.add_current()
+    assert win.close()
+    assert DraftStore().load().paths == page.store.list()
+
+
+def test_share_button_visible_on_small_laptop(win, monkeypatch):
+    monkeypatch.setattr(mod, "screen_area", lambda w: QRect(0, 0, 1366, 728))
+    mod.install(win)
+    assert win.centralWidget().currentWidget() is win.studio_page
+    assert win.height() <= 728 - 38 and win.minimumHeight() <= win.height()
+    assert win.studio_page.minimumSizeHint().height() <= win.height()
+
+
+def test_folder_is_scanned_once_at_start(win, tmp_path, monkeypatch):
+    from instapaylas.addons.studio import library
+    library.save_folder(tmp_path)
+    calls, real = [], library._scan
+    monkeypatch.setattr(library, "_scan", lambda *a: calls.append(1) or real(*a))
+    mod.install(win)
+    assert len(calls) == 1

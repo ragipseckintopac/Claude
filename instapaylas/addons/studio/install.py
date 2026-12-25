@@ -10,7 +10,7 @@ from PySide6.QtWidgets import QPushButton, QStackedWidget
 from ...storage import data_dir, read_json, write_json
 from .page import StudioPage, attach
 
-STUDIO_MIN = (1180, 760)
+STUDIO_MIN = (1180, 660)  # 1366x768 dizüstünde başlık ve görev çubuğundan kalan yer
 CLASSIC_MIN = (1060, 760)
 STUDIO_SIZE = (1440, 880)
 
@@ -42,12 +42,13 @@ class ViewSwitcher(QObject):
         window.studio_button.clicked.connect(self.to_studio)
         window.installEventFilter(self)
 
-    def show(self, view: str) -> None:
+    def show(self, view: str, refresh: bool = True) -> None:
         studio = view == "studio"
         self.window_.setMinimumSize(*(STUDIO_MIN if studio else CLASSIC_MIN))
         if studio:
             self.page.tag_bar.refresh()
-            self.page.library.refresh()
+            if refresh:
+                self.page.library.refresh()
             self.stack.setCurrentWidget(self.page)
         else:
             classic_tags = getattr(self.window_, "_addons", {}).get("etiket_gruplari")
@@ -70,6 +71,9 @@ class ViewSwitcher(QObject):
 
     def eventFilter(self, obj, event) -> bool:
         if obj is self.window_ and event.type() == QEvent.Close and not self.window_._busy:
+            if not self.page.may_close():
+                event.ignore()
+                return True
             self.page.shutdown()
         return False
 
@@ -93,8 +97,8 @@ def install(window) -> StudioPage:
         switcher = ViewSwitcher(window, stack, page)
         window.studio_page = page
         area = screen_area(window)
-        fits = area.width() >= STUDIO_MIN[0] and area.height() >= STUDIO_MIN[1] - 40
-        switcher.show(load_view() if fits else "classic")
+        fits = area.width() >= STUDIO_MIN[0] and area.height() >= STUDIO_MIN[1] + 40
+        switcher.show(load_view() if fits else "classic", refresh=False)
         if stack.currentWidget() is page:
             window.resize(max(STUDIO_MIN[0], min(STUDIO_SIZE[0], area.width() - 20)),
                           max(STUDIO_MIN[1], min(STUDIO_SIZE[1], area.height() - 40)))

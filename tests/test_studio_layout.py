@@ -1,12 +1,28 @@
 """Ekran görüntülerinde yakalanan taşmalar geri gelmesin."""
 import pytest
-from PySide6.QtGui import QFont, QFontMetrics
+from PySide6.QtGui import QFont, QFontDatabase, QFontMetrics
 
 from instapaylas.addons.studio import page as mod
+from instapaylas.addons.studio.edit import FONT
+from instapaylas.ui.theme import apply_theme
 
 
 @pytest.fixture
-def page(win, qtbot, images):
+def real_look(qapp):
+    """Gerçek tema ve programla gelen yazı tipi: ölçüler her bilgisayarda aynı çıkar."""
+    font, sheet, palette = qapp.font(), qapp.styleSheet(), qapp.palette()
+    number = QFontDatabase.addApplicationFont(str(FONT))
+    assert number >= 0
+    qapp.setFont(QFont(QFontDatabase.applicationFontFamilies(number)[0]))
+    apply_theme(qapp, "light")
+    yield
+    qapp.setStyleSheet(sheet)
+    qapp.setPalette(palette)
+    qapp.setFont(font)
+
+
+@pytest.fixture
+def page(real_look, win, qtbot, images):
     p = mod.StudioPage(win)
     qtbot.addWidget(p)
     mod.attach(p)
@@ -33,7 +49,7 @@ def test_text_field_usable_at_minimum_width(page, qtbot):
 def test_right_column_fits_without_scrolling_at_normal_height(page, qtbot):
     page.resize(1440, 880)
     qtbot.wait(20)
-    assert page.right_scroll.verticalScrollBar().maximum() == 0
+    qtbot.waitUntil(lambda: page.right_scroll.verticalScrollBar().maximum() == 0)
 
 
 def test_slider_handle_not_clipped(page):
@@ -42,10 +58,12 @@ def test_slider_handle_not_clipped(page):
 
 def test_saved_captions_replace_the_box(page, qtbot):
     page.resize(1440, 880)
+    page.add_current()
+    qtbot.waitUntil(lambda: not page.rendering)
     page.captions_button.click()
     qtbot.wait(20)
     assert page.captions_panel.isVisible() and not page.caption_edit.isVisible()
-    assert page.right_scroll.verticalScrollBar().maximum() == 0
+    qtbot.waitUntil(lambda: page.right_scroll.verticalScrollBar().maximum() == 0)
     page.captions_button.click()
     assert page.caption_edit.isVisible()
 

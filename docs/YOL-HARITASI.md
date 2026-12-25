@@ -115,6 +115,14 @@ Kaynaklar:
 
 ## Ertelenen küçük konular (son incelemeden)
 
+Stüdyo (2026-12-25):
+- Fotoğraf klasörü kapalı bir ağ sürücüsündeyse açılış birkaç saniye bekleyebilir (klasör arayüzle aynı anda taranıyor).
+- Gönderiye eklenmemiş düzenleme, program kapanınca sorulmadan kaybolur.
+- Görsel yazısında ™, ® ve ° işaretleri çıkmıyor.
+- Tuvale birden çok fotoğraf bırakılınca yalnızca ilki açılıyor, uyarı yok.
+- Adında "&" olan mağazada kurulum bitince durum yazısı bozuk görünebilir.
+
+Önceki sürümler:
 - Pencere en küçük boyutundayken (1060×760) "Sırayı değiştirmek için…" yazısı görsellerin üstüne biniyor. Düzeltmesi çalışan pencerenin kodunda, izin gerekir.
 - Windsor'un hesap listesi adresi gerçek anahtarla henüz denenmedi (belgelerden alındı). Çalışmazsa sihirbaz elle ID girişine düşer.
 - Kasa açılamadı ya da hesap listesi okunamadı uyarısının üzerine açılışta taslak mesajı yazılabiliyor.

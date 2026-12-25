@@ -8,15 +8,17 @@ from __future__ import annotations
 import logging
 from pathlib import Path
 
-from PySide6.QtCore import QObject, QRunnable, QSize, Qt, QThreadPool, QTimer, Signal
+from PySide6.QtCore import QCoreApplication, QEvent, QObject, QRunnable, QSize, Qt, QThreadPool, QTimer, Signal
 from PySide6.QtGui import QAction, QActionGroup, QColor, QIcon, QKeySequence, QPainter, QPixmap, QShortcut
 from PySide6.QtWidgets import (
     QFileDialog, QFrame, QHBoxLayout, QInputDialog, QLabel, QMenu, QMessageBox, QPlainTextEdit,
     QPushButton, QScrollArea, QToolButton, QVBoxLayout, QWidget,
 )
 
-from ...publisher import MAX_IMAGES
+from ...publisher import MAX_CAPTION, MAX_IMAGES
 from ...ui import captions_panel as cp
+from ...ui.imageutil import count_hashtags
+from ...ui.main_window import MAX_HASHTAGS
 from ...ui.theme import COLORS, current_mode, theme_notifier
 from ...ui.widgets import ICONS, svg_pixmap
 from .. import palettes
@@ -35,6 +37,8 @@ log = logging.getLogger(__name__)
 
 SOURCE_SIDE = 6000  # kaydederken fotoğraf en çok bu kadar büyük açılır
 ORIGINAL = Recipe(feed=Crop("ozgun"))  # gönderiye olduğu gibi eklenmiş fotoğraf
+CHECK = "Instagram'da kontrol et"  # bu uyarı duruyorsa üzerine yazılmaz
+MADE_ONLY = " Hazırladıklarım bölümünden ekleyebilirsin."
 LIMIT = f"Bir gönderide en fazla {MAX_IMAGES} görsel olabilir."
 
 ICONS.setdefault(
@@ -48,7 +52,7 @@ def ask_unsaved(parent, can_skip: bool = True) -> str:
     """"add" | "skip" | "cancel"."""
     box = QMessageBox(parent)
     box.setWindowTitle("Paylaş")
-    box.setText("Ortada açık olan görsel gönderiye eklenmedi." if can_skip else
+    box.setText("Ortada açık olan görselin bu hâli gönderiye eklenmedi." if can_skip else
                 "Gönderi boş. Ortada açık olan görsel eklenip paylaşılsın mı?")
     add = box.addButton("Ekle ve paylaş", QMessageBox.AcceptRole)
     skip = box.addButton("Eklemeden paylaş", QMessageBox.AcceptRole) if can_skip else None
@@ -96,6 +100,22 @@ class _CaptionBox(QPlainTextEdit):
         return QSize(200, 74)  # kalan yeri doldurur, sütunu gereksiz uzatmaz
 
 
+class _FillArea(QWidget):
+    """İçindekini kalan yere sığdırır; onun istediği yükseklik sütunu uzatmaz."""
+
+    def __init__(self, inner: QWidget) -> None:
+        super().__init__()
+        self._inner = inner
+        inner.setParent(self)
+        self.setMinimumHeight(150)
+
+    def sizeHint(self) -> QSize:
+        return QSize(200, 150)
+
+    def resizeEvent(self, event) -> None:
+        self._inner.setGeometry(self.rect())
+
+
 class StudioPage(QWidget):
     classic_requested = Signal()
 
@@ -113,6 +133,7 @@ class StudioPage(QWidget):
         self._pool.setMaxThreadCount(1)
         self._job: _Job | None = None
         self._share_after = False
+        self._approved = None  # "Ekle ve paylaş" denildiği andaki gönderi
         self._shared_from_here = False
         self._work: dict[Path, Recipe] = {}  # eklenmemiş düzenlemeler
         self._sources: dict[Path, Path | None] = {}
@@ -334,9 +355,9 @@ class StudioPage(QWidget):
         self.caption_edit.setMinimumHeight(74)
         self.caption_edit.textChanged.connect(self._caption_typed)
         self.captions_panel = cp.CaptionsPanel(w.captions, current_text=self.caption_edit.toPlainText)
-        self.captions_panel.setMinimumHeight(170)
         self.captions_panel.chosen.connect(self._caption_chosen)
-        self.captions_panel.hide()
+        self.captions_area = _FillArea(self.captions_panel)
+        self.captions_area.hide()
         shared = getattr(w, "_addons", {}).get("etiket_gruplari")
         self.tag_bar = TagBar(w, shared.store if shared is not None else None)
         self.tags, self.counter = QLabel(), QLabel()
@@ -354,7 +375,7 @@ class StudioPage(QWidget):
         col.addLayout(previews)
         col.addWidget(self.strip)
         col.addLayout(caption_head)
-        col.addWidget(self.captions_panel, 1)
+        col.addWidget(self.captions_area, 1)
         col.addWidget(self.caption_edit, 1)
         col.addLayout(counts)
         col.addWidget(self.tag_bar)
@@ -428,6 +449,8 @@ QToolButton#avatarButton::menu-indicator {{ image: none; width: 0; }}
 QLabel#studioBrand {{ font-size: 16px; font-weight: 700; }}
 QLabel#studioTitle {{ font-size: 14px; font-weight: 700; }}
 QLabel#studioStatus {{ color: {c['ink']}; }}
+QLabel#studioNote {{ color: {c['ink']}; background: {c['accent_soft']}; border-radius: 10px;
+    padding: 8px 12px; }}
 QLabel#studioTarget {{ color: {c['muted']}; font-weight: 600; }}
 QPushButton#navButton {{ background: transparent; border: none; border-radius: 10px; padding: 8px 14px;
     color: {c['muted']}; font-weight: 600; }}
@@ -491,12 +514,19 @@ QSlider::sub-page:horizontal:disabled, QSlider::handle:horizontal:disabled {{ ba
         palettes.apply_palette(name)
 
     def say(self, text: str) -> None:
+        """Alttaki durum satırı. "Kontrol et" uyarısı silinmesin: gönderi paylaşılmış olabilir."""
+        if CHECK in self.window_.status_label.text():
+            self._note(text if text != "Hazır" else "")
+            return
         self.window_.status_label.setText(text)
 
     def show_status(self, text: str) -> None:
         self.status.setText(text)
 
-    def _note(self, text: str) -> None:
+    def _note(self, text: str, good: bool = False) -> None:
+        self.notice.setObjectName("studioNote" if good else "warning")
+        self.notice.style().unpolish(self.notice)
+        self.notice.style().polish(self.notice)
         self.notice.setText(text)
         self.notice.setVisible(bool(text))
 
@@ -599,7 +629,6 @@ QSlider::sub-page:horizontal:disabled, QSlider::handle:horizontal:disabled {{ ba
             self._tried = None
         self.strip.set_items(paths, s.saved)
         self.strip.setVisible(bool(paths))
-        self.strip.set_locked(w._busy)
         marks = self.marks()
         self.library.set_marks(marks)
         self._sync_buttons()
@@ -609,18 +638,24 @@ QSlider::sub-page:horizontal:disabled, QSlider::handle:horizontal:disabled {{ ba
         idle = not w._busy and not self.rendering
         paths = w.image_paths
         self.style_panel.set_state(s.saved in paths and s.saved is not None, idle and self.unsaved())
-        self.share_button.setEnabled(idle and (w.share_button.isEnabled() if paths else s.photo is not None))
+        self.share_button.setEnabled(idle and (w.share_button.isEnabled() if paths
+                                               else s.photo is not None and self._caption_fits()))
+        self.strip.set_locked(not idle)
         self.share_button.setText("Hazırlanıyor…" if self.rendering else
                                   "Paylaşılıyor…" if w._busy else "Paylaş")
-        self.save_button.setEnabled(s.photo is not None and not self.rendering)
+        self.save_button.setEnabled(s.photo is not None and idle)
         self.captions_button.setEnabled(not w._busy)
         self.settings_button.setEnabled(not w._busy)
-        self.account_button.setEnabled(not w._busy)
+        self.account_button.setEnabled(idle)
         self.library.save_template_button.setEnabled(s.photo is not None)
         if w._busy:
             self.captions_button.setChecked(False)
         self.library.set_current(s.saved if s.saved is not None and self.store.owns(s.saved)
                                  and self.library.tabs["made"].isChecked() else s.photo)
+
+    def _caption_fits(self) -> bool:
+        text = self.window_.caption_edit.toPlainText()
+        return len(text) <= MAX_CAPTION and count_hashtags(text) <= MAX_HASHTAGS
 
     def _busy_changed(self, busy: bool) -> None:
         if busy:
@@ -653,7 +688,7 @@ QSlider::sub-page:horizontal:disabled, QSlider::handle:horizontal:disabled {{ ba
             return
         s.commit()
         key = s.saved or s.photo
-        if s.dirty and s.recipe != Recipe():
+        if s.dirty and (s.saved is not None or s.recipe != Recipe()):
             self._work[key] = s.recipe
         else:
             self._work.pop(key, None)
@@ -751,80 +786,88 @@ QSlider::sub-page:horizontal:disabled, QSlider::handle:horizontal:disabled {{ ba
             self._after_add()
             return True
         source, recipe = s.photo, s.recipe
-        self._pending = (source, recipe, s.saved)
+        self._pending = (source, recipe, s.saved, paths)
         store = self.store
-        self.say("Görsel hazırlanıyor…")
+        self._note("")
         self._start(lambda: store.add(render(open_photo(source, SOURCE_SIDE), recipe, "feed"),
                                       source, recipe), self._added)
         return True
 
-    def _place(self, path: Path, replace: Path | None) -> bool:
+    def _place(self, path: Path, replace: Path | None) -> None:
         w = self.window_
         paths = [Path(p) for p in w.image_paths]
         if replace in paths:
             w.image_paths[paths.index(replace)] = path
-        elif len(paths) >= MAX_IMAGES:
-            return False
         else:
             w.image_paths.append(path)
         w._images_changed()
         self.say("Hazır")
-        return True
 
     def _added(self, path, error: str) -> None:
-        source, recipe, replace = self._pending
-        s = self.session
+        source, recipe, replace, before = self._pending
+        w, s = self.window_, self.session
         share, self._share_after = self._share_after, False
+        approved = share and self._content() == self._approved
         self.library.refresh()
-        same = s.photo == source and s.saved == replace
         if error:
             self._finished()
-            self.say(error)
+            self._note(error)
             return
-        if self.window_._busy:
+        if w._busy or [Path(p) for p in w.image_paths] != before:
+            # Gönderi bu arada değişti: içine kendiliğinden bir şey katılmaz.
             self._finished()
-            self._note("Görsel hazır ama paylaşım sürdüğü için gönderiye eklenmedi. "
-                       "Hazırladıklarım bölümünden ekleyebilirsin.")
+            self._note("Görsel hazır ama gönderi bu arada değiştiği için eklenmedi." + MADE_ONLY)
             return
         # Önce tuval işaretlenir: liste değişince eşitleme eski dosyayı arar.
-        if same:
-            self._work.pop(replace or source, None)
+        self._work.pop(replace or source, None)
+        if s.photo == source and s.saved == replace:
             s.mark_saved(path, recipe)
-        else:
-            self._work.pop(replace or source, None)
         self.rendering = False
-        placed = self._place(path, replace)
+        self._place(path, replace)
         self._finished()
-        if not placed:
-            self.say(LIMIT)
-        elif share:
-            if s.photo == source and s.recipe == recipe:
-                self.window_._share()
+        if share:
+            if approved and not self.unsaved():
+                self.share()  # başka bekleyen değişiklik varsa o da sorulur
             else:
-                self.say("Görsel eklendi. Sen başka bir değişiklik yaptığın için paylaşılmadı; "
-                         "hazırsan Paylaş'a bas.")
+                self._note("Görsel eklendi. Bu arada bir şey değiştiği için paylaşılmadı; "
+                           "kontrol edip Paylaş'a bas.")
 
     def _after_add(self) -> None:
         if self._share_after:
             self._share_after = False
-            self.window_._share()
+            self.share()
 
     # --- paylaşma ve kaydetme ---
+    def _content(self):
+        """Kullanıcının onayladığı şey: açıklama ve hedef hesap. Görseller ayrıca karşılaştırılır."""
+        w = self.window_
+        return w.caption_edit.toPlainText(), w.config.account_id, active_account(w)[0]
+
+    def _waiting_edit(self) -> Path | None:
+        """Gönderide olup değiştirilen ama güncellenmeyen, ortada açık olmayan görsel."""
+        return next((p for p in map(Path, self.window_.image_paths)
+                     if p in self._work and p != self.session.saved), None)
+
     def share(self, *_) -> None:
         w = self.window_
         if w._busy or self.rendering:
             return
         self.session.commit()
+        if not self.unsaved():
+            waiting = self._waiting_edit()
+            if waiting is not None:
+                self.open_path(waiting)  # neyin sorulduğu ortada görünsün
         if self.unsaved():
             choice = ask_unsaved(self, bool(w.image_paths))
             if w._busy or self.rendering or choice == "cancel":
                 return
             if choice == "add":
-                self._share_after = True
+                self._share_after, self._approved = True, self._content()
                 if not self.add_current():
                     self._share_after = False
                 return
-        if w.image_paths:
+        w._refresh()
+        if w.share_button.isEnabled():  # klasik ekranın sınırları burada da geçerli
             w._share()
 
     def _export_chosen(self, *_) -> None:
@@ -832,11 +875,11 @@ QSlider::sub-page:horizontal:disabled, QSlider::handle:horizontal:disabled {{ ba
 
     def export(self, kind: str) -> None:
         s = self.session
-        if s.photo is None or self.rendering:
+        if s.photo is None or self.rendering or self.window_._busy:
             return
         s.commit()
         chosen = QFileDialog.getExistingDirectory(self, "Nereye kaydedilsin?", self._export_folder)
-        if not chosen or s.photo is None or self.rendering:
+        if not chosen or s.photo is None or self.rendering or self.window_._busy:
             return
         self._export_folder = chosen
         source, recipe, folder = s.photo, s.recipe, Path(chosen)
@@ -851,12 +894,12 @@ QSlider::sub-page:horizontal:disabled, QSlider::handle:horizontal:disabled {{ ba
                     written.append(path.name)
             return written
 
-        self.say("Kaydediliyor…")
+        self._note("Kaydediliyor…", good=True)
         self._start(work, self._exported)
 
     def _exported(self, names, error: str) -> None:
         self._finished()
-        self.say(error or f"Bilgisayara kaydedildi: {', '.join(names)}")
+        self._note(error or f"Bilgisayara kaydedildi: {', '.join(names)}", good=not error)
 
     def delete_made(self, path) -> None:
         w, path = self.window_, Path(path)
@@ -883,8 +926,9 @@ QSlider::sub-page:horizontal:disabled, QSlider::handle:horizontal:disabled {{ ba
     def _toggle_captions(self, on: bool) -> None:
         if on:
             self.captions_panel.refresh()
-        self.caption_edit.setVisible(not on)  # liste kutunun yerini alır, sütun taşmaz
-        self.captions_panel.setVisible(on)
+        for widget in (self.caption_edit, self.tags, self.counter, self.tag_bar):
+            widget.setVisible(not on)  # liste kutunun yerini alır, sütun taşmaz
+        self.captions_area.setVisible(on)
 
     def _caption_chosen(self, cap_id: str) -> None:
         self.window_._choose_caption(cap_id)
@@ -948,8 +992,17 @@ QSlider::sub-page:horizontal:disabled, QSlider::handle:horizontal:disabled {{ ba
     def _compare_off(self) -> None:
         self.canvas.set_compare(False)
 
+    def may_close(self) -> bool:
+        if self._share_after:
+            self.say("Görsel hazırlanıyor ve ardından paylaşılacak. Bitince pencereyi kapatabilirsin.")
+            return False
+        return True
+
     def shutdown(self) -> None:
+        self._share_after = False  # pencere kapandıktan sonra hiçbir şey paylaşılmaz
         self._pool.waitForDone(10000)
+        # Biten görselin sonucu şimdi işlenir; yoksa taslağa girmez.
+        QCoreApplication.sendPostedEvents(self, QEvent.MetaCall)
         self.library.shutdown()
 
 

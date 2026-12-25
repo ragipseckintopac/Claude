@@ -48,6 +48,12 @@ def save_folder(folder: Path) -> None:
 
 def scan(folder: Path, query: str = "") -> tuple[list[Path], int]:
     """(fotoğraflar, açılamayan iPhone fotoğrafı sayısı). Alt klasörlere girmez."""
+    stamps, iphone = _scan(folder, query)
+    return list(stamps), iphone
+
+
+def _scan(folder: Path, query: str = "") -> tuple[dict[Path, tuple], int]:
+    """Yeniden eskiye sıralı {fotoğraf: (zaman, boyut)}: değişen dosyanın küçük resmi yenilenir."""
     q, found, iphone = tr_fold(query.strip()), [], 0
     with os.scandir(folder) as items:
         for item in items:
@@ -57,14 +63,14 @@ def scan(folder: Path, query: str = "") -> tuple[list[Path], int]:
             try:
                 if not item.is_file():
                     continue
-                stamp = item.stat().st_mtime_ns
+                stat = item.stat()
             except OSError:
                 continue
             if suffix in IPHONE:
                 iphone += 1
             elif q in tr_fold(item.name):
-                found.append((-stamp, item.name, Path(item.path)))
-    return [p for *_, p in sorted(found)], iphone
+                found.append((-stat.st_mtime_ns, item.name, Path(item.path), stat.st_size))
+    return {p: (-when, size) for when, _, p, size in sorted(found)}, iphone
 
 
 class _Signals(QObject):
@@ -94,6 +100,8 @@ class PhotoModel(QAbstractListModel):
         self.titles: dict[Path, str] = {}  # dosya adı yerine gösterilecek ad
         self._images: OrderedDict[Path, QImage] = OrderedDict()
         self._jobs: dict[Path, _ThumbJob] = {}
+        self._stamps: dict[Path, tuple] = {}
+        self._stale: set[Path] = set()
         self._pool = QThreadPool(self)
         self._pool.setMaxThreadCount(2)
         self.requested = self.loaded = 0
@@ -103,6 +111,17 @@ class PhotoModel(QAbstractListModel):
 
     def paths(self) -> list[Path]:
         return list(self._paths)
+
+    def set_photos(self, stamps: dict[Path, tuple]) -> None:
+        changed = [p for p, stamp in stamps.items() if self._stamps.get(p, stamp) != stamp]
+        self._stamps.update(stamps)
+        self.set_paths(list(stamps))
+        for path in changed:
+            self._images.pop(path, None)
+            if path in self._jobs:
+                self._stale.add(path)
+            index = self.index(self._rows[path])
+            self.dataChanged.emit(index, index, [Qt.DecorationRole])
 
     def set_paths(self, paths: list[Path]) -> None:
         if paths == self._paths:
@@ -117,9 +136,6 @@ class PhotoModel(QAbstractListModel):
             self._marks = set(marks)
             if self._paths:
                 self.dataChanged.emit(self.index(0), self.index(len(self._paths) - 1), [MARKED])
-
-    def forget(self, path: Path) -> None:
-        self._images.pop(path, None)
 
     def data(self, index, role=Qt.DisplayRole):
         if not index.isValid() or index.row() >= len(self._paths):
@@ -154,6 +170,10 @@ class PhotoModel(QAbstractListModel):
 
     def _done(self, path: Path, image: QImage) -> None:
         self._jobs.pop(path, None)
+        if path in self._stale:  # okunurken dosya değişti
+            self._stale.discard(path)
+            self._request(path)
+            return
         self.loaded += 1
         self._images[path] = image
         while len(self._images) > CACHE:
@@ -400,12 +420,12 @@ class LibraryPanel(QWidget):
         self._timer.start()
 
     def _reload_folder(self, *_) -> None:
-        paths, iphone, message = [], 0, ""
+        paths, iphone, message = {}, 0, ""
         if self.folder is None:
             message = "Fotoğraflarının olduğu klasörü seç: + Ekle"
         else:
             try:
-                paths, iphone = scan(self.folder, self.search.text())
+                paths, iphone = _scan(self.folder, self.search.text())
                 if str(self.folder) not in self._watcher.directories():
                     self._watcher.addPath(str(self.folder))
             except OSError:
@@ -416,7 +436,7 @@ class LibraryPanel(QWidget):
             elif not paths:
                 message = "Aramana uyan fotoğraf yok." if self.search.text().strip() \
                     else "Bu klasörde fotoğraf yok."
-        self.folder_grid.model().set_paths(paths)
+        self.folder_grid.model().set_photos(paths)
         self.message.setText(message)
         self.message.setVisible(bool(message))
         self.tabs["folder"].setText(f"Klasörüm ({len(paths)})" if paths else "Klasörüm")

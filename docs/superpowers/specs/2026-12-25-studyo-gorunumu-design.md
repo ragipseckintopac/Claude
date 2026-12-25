@@ -92,7 +92,7 @@ birinin gündüzü ve gecesi vardır; yazı kontrastı en az 4,5.
 
 ## Sınırlar
 
-En küçük pencere 1180×760. Bir ekran sığmazsa klasik görünüm kullanılabilir. 500 fotoğraflık klasörde
+En küçük pencere 1180×660 (1366×768 dizüstülerde Paylaş düğmesi görev çubuğunun arkasında kalmasın). Bir ekran sığmazsa klasik görünüm kullanılabilir. 500 fotoğraflık klasörde
 pencere donmamalı. Beş korumalı test dosyası değişmeden geçmelidir.
 
 ## Kabul
