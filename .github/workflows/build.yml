@@ -33,7 +33,7 @@ jobs:
 
       - name: Windows programını oluştur
         if: runner.os == 'Windows'
-        run: pyinstaller --noconfirm --noconsole --onefile --name InstagramPaylas -p . instapaylas/__main__.py
+        run: pyinstaller --noconfirm --noconsole --onefile --name InstagramPaylas --add-data "instapaylas/addons/studio/assets:instapaylas/addons/studio/assets" -p . instapaylas/__main__.py
 
       - name: Anahtar kasasını derlenmiş programda dene
         if: runner.os == 'Windows'
@@ -42,10 +42,17 @@ jobs:
           .\kontrol\KasaKontrol.exe
           if ($LASTEXITCODE -ne 0) { exit 1 }
 
+      - name: Stüdyonun yazı tipini derlenmiş programda dene
+        if: runner.os == 'Windows'
+        run: |
+          pyinstaller --noconfirm --onefile --name StudyoKontrol --distpath kontrol --add-data "instapaylas/addons/studio/assets:instapaylas/addons/studio/assets" -p . scripts/studyo_kontrol.py
+          .\kontrol\StudyoKontrol.exe
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
       - name: Mac uygulamasını oluştur
         if: runner.os == 'macOS'
         run: |
-          pyinstaller --noconfirm --windowed --name InstagramPaylas -p . instapaylas/__main__.py
+          pyinstaller --noconfirm --windowed --name InstagramPaylas --add-data "instapaylas/addons/studio/assets:instapaylas/addons/studio/assets" -p . instapaylas/__main__.py
           cd dist && ditto -c -k --keepParent InstagramPaylas.app InstagramPaylas-Mac.zip
 
       - uses: actions/upload-artifact@v4

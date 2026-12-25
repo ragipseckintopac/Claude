@@ -31,11 +31,17 @@ def _draft_watch(window):
     return draft_watch.install(window)
 
 
+def _studio(window):
+    from .studio import install
+    return install.install(window)
+
+
 ADDONS: list = [
     ("hesaplar", _profiles),  # ilk sırada: taslağın açılış mesajının üzerine yazmasın
     ("paletler", _palettes),
     ("etiket_gruplari", _tag_bar),
     ("otomatik_taslak", _draft_watch),
+    ("studyo", _studio),  # en sonda: diğerleri klasik başlığı ve yerleşimi arar
 ]
 
 
