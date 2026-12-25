@@ -38,6 +38,7 @@ log = logging.getLogger(__name__)
 SOURCE_SIDE = 6000  # kaydederken fotoğraf en çok bu kadar büyük açılır
 ORIGINAL = Recipe(feed=Crop("ozgun"))  # gönderiye olduğu gibi eklenmiş fotoğraf
 CHECK = "Instagram'da kontrol et"  # bu uyarı duruyorsa üzerine yazılmaz
+DONE = {"paylaş": "paylaşılsın", "planla": "planlansın"}
 MADE_ONLY = " Hazırladıklarım bölümünden ekleyebilirsin."
 LIMIT = f"Bir gönderide en fazla {MAX_IMAGES} görsel olabilir."
 
@@ -48,14 +49,14 @@ ICONS.setdefault(
     'a1.7 1.7 0 0 1 1.3-2.8h1.9A5.6 5.6 0 0 0 22 10.8C22 6 17.5 2 12 2z"/>')
 
 
-def ask_unsaved(parent, can_skip: bool = True) -> str:
+def ask_unsaved(parent, can_skip: bool = True, verb: str = "paylaş") -> str:
     """"add" | "skip" | "cancel"."""
     box = QMessageBox(parent)
-    box.setWindowTitle("Paylaş")
+    box.setWindowTitle(verb.capitalize())
     box.setText("Ortada açık olan görselin bu hâli gönderiye eklenmedi." if can_skip else
-                "Gönderi boş. Ortada açık olan görsel eklenip paylaşılsın mı?")
-    add = box.addButton("Ekle ve paylaş", QMessageBox.AcceptRole)
-    skip = box.addButton("Eklemeden paylaş", QMessageBox.AcceptRole) if can_skip else None
+                f"Gönderi boş. Ortada açık olan görsel eklenip {DONE[verb]} mı?")
+    add = box.addButton(f"Ekle ve {verb}", QMessageBox.AcceptRole)
+    skip = box.addButton(f"Eklemeden {verb}", QMessageBox.AcceptRole) if can_skip else None
     cancel = box.addButton("Vazgeç", QMessageBox.RejectRole)
     box.setDefaultButton(cancel)
     box.setEscapeButton(cancel)
@@ -118,6 +119,7 @@ class _FillArea(QWidget):
 
 class StudioPage(QWidget):
     classic_requested = Signal()
+    plan_requested = Signal()  # gönderi hazır, saati sorulabilir
 
     def __init__(self, window) -> None:
         super().__init__()
@@ -132,7 +134,7 @@ class StudioPage(QWidget):
         self._pool = QThreadPool(self)
         self._pool.setMaxThreadCount(1)
         self._job: _Job | None = None
-        self._share_after = False
+        self._after = ""  # görsel eklenince ne yapılacak: "paylaş" | "planla"
         self._approved = None  # "Ekle ve paylaş" denildiği andaki gönderi
         self._shared_from_here = False
         self._work: dict[Path, Recipe] = {}  # eklenmemiş düzenlemeler
@@ -216,9 +218,11 @@ class StudioPage(QWidget):
         here.setEnabled(False)
         self.history_button = QPushButton("Geçmiş")
         self.history_button.clicked.connect(w.open_history)
+        self.plans_button = QPushButton("Planlananlar")  # ikisini de Planla eklentisi gösterir
+        self.plans_button.hide()
         self.classic_button = QPushButton("Klasik görünüm")
         self.classic_button.clicked.connect(self.classic_requested)
-        for b in (self.history_button, self.classic_button):
+        for b in (self.history_button, self.plans_button, self.classic_button):
             b.setObjectName("navButton")
             b.setCursor(Qt.PointingHandCursor)
 
@@ -406,9 +410,15 @@ class StudioPage(QWidget):
         self.share_button.setCursor(Qt.PointingHandCursor)
         self.share_button.setIconSize(QSize(16, 16))
         self.share_button.clicked.connect(self.share)
+        self.plan_button = QPushButton("Planla")
+        self.plan_button.setObjectName("plainButton")
+        self.plan_button.setCursor(Qt.PointingHandCursor)
+        self.plan_button.clicked.connect(self.plan)
+        self.plan_button.hide()
         buttons = QHBoxLayout()
         buttons.setSpacing(8)
         buttons.addWidget(self.save_button)
+        buttons.addWidget(self.plan_button)
         buttons.addWidget(self.share_button, 1)
         foot = QFrame()
         foot.setObjectName("studioFoot")
@@ -640,6 +650,7 @@ QSlider::sub-page:horizontal:disabled, QSlider::handle:horizontal:disabled {{ ba
         self.style_panel.set_state(s.saved in paths and s.saved is not None, idle and self.unsaved())
         self.share_button.setEnabled(idle and (w.share_button.isEnabled() if paths
                                                else s.photo is not None and self._caption_fits()))
+        self.plan_button.setEnabled(self.share_button.isEnabled())
         self.strip.set_locked(not idle)
         self.share_button.setText("Hazırlanıyor…" if self.rendering else
                                   "Paylaşılıyor…" if w._busy else "Paylaş")
@@ -806,8 +817,8 @@ QSlider::sub-page:horizontal:disabled, QSlider::handle:horizontal:disabled {{ ba
     def _added(self, path, error: str) -> None:
         source, recipe, replace, before = self._pending
         w, s = self.window_, self.session
-        share, self._share_after = self._share_after, False
-        approved = share and self._content() == self._approved
+        after, self._after = self._after, ""
+        approved = after and self._content() == self._approved
         self.library.refresh()
         if error:
             self._finished()
@@ -825,17 +836,18 @@ QSlider::sub-page:horizontal:disabled, QSlider::handle:horizontal:disabled {{ ba
         self.rendering = False
         self._place(path, replace)
         self._finished()
-        if share:
+        if after:
             if approved and not self.unsaved():
-                self.share()  # başka bekleyen değişiklik varsa o da sorulur
+                self._go(after)  # başka bekleyen değişiklik varsa o da sorulur
             else:
-                self._note("Görsel eklendi. Bu arada bir şey değiştiği için paylaşılmadı; "
-                           "kontrol edip Paylaş'a bas.")
+                self._note("Görsel eklendi. Bu arada bir şey değiştiği için "
+                           + ("paylaşılmadı; kontrol edip Paylaş'a bas." if after == "paylaş" else
+                              "planlanmadı; kontrol edip Planla'ya bas."))
 
     def _after_add(self) -> None:
-        if self._share_after:
-            self._share_after = False
-            self.share()
+        after, self._after = self._after, ""
+        if after:
+            self._go(after)
 
     # --- paylaşma ve kaydetme ---
     def _content(self):
@@ -849,6 +861,13 @@ QSlider::sub-page:horizontal:disabled, QSlider::handle:horizontal:disabled {{ ba
                      if p in self._work and p != self.session.saved), None)
 
     def share(self, *_) -> None:
+        self._go("paylaş")
+
+    def plan(self, *_) -> None:
+        self._go("planla")
+
+    def _go(self, verb: str) -> None:
+        """Paylaş ve Planla aynı denetimlerden geçer; yalnızca son adım farklıdır."""
         w = self.window_
         if w._busy or self.rendering:
             return
@@ -858,17 +877,28 @@ QSlider::sub-page:horizontal:disabled, QSlider::handle:horizontal:disabled {{ ba
             if waiting is not None:
                 self.open_path(waiting)  # neyin sorulduğu ortada görünsün
         if self.unsaved():
-            choice = ask_unsaved(self, bool(w.image_paths))
+            choice = ask_unsaved(self, bool(w.image_paths), verb)
             if w._busy or self.rendering or choice == "cancel":
                 return
             if choice == "add":
-                self._share_after, self._approved = True, self._content()
+                self._after, self._approved = verb, self._content()
                 if not self.add_current():
-                    self._share_after = False
+                    self._after = ""
                 return
         w._refresh()
         if w.share_button.isEnabled():  # klasik ekranın sınırları burada da geçerli
-            w._share()
+            if verb == "planla":
+                self.plan_requested.emit()
+            else:
+                w._share()
+
+    def post_taken(self) -> None:
+        """Gönderi plana alındı: ekran, paylaşımdan sonraki gibi temizlenir."""
+        w = self.window_
+        self._shared_from_here = True
+        w.caption_edit.clear()
+        w._clear_images()
+        self._shared_from_here = False
 
     def _export_chosen(self, *_) -> None:
         self.export(self.sender().data())
@@ -993,13 +1023,15 @@ QSlider::sub-page:horizontal:disabled, QSlider::handle:horizontal:disabled {{ ba
         self.canvas.set_compare(False)
 
     def may_close(self) -> bool:
-        if self._share_after:
-            self.say("Görsel hazırlanıyor ve ardından paylaşılacak. Bitince pencereyi kapatabilirsin.")
+        if self._after:
+            self.say("Görsel hazırlanıyor ve ardından "
+                     + ("paylaşılacak" if self._after == "paylaş" else "planlanacak")
+                     + ". Bitince pencereyi kapatabilirsin.")
             return False
         return True
 
     def shutdown(self) -> None:
-        self._share_after = False  # pencere kapandıktan sonra hiçbir şey paylaşılmaz
+        self._after = ""  # pencere kapandıktan sonra hiçbir şey paylaşılmaz
         self._pool.waitForDone(10000)
         # Biten görselin sonucu şimdi işlenir; yoksa taslağa girmez.
         QCoreApplication.sendPostedEvents(self, QEvent.MetaCall)

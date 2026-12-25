@@ -48,7 +48,7 @@ def wait_shared(win, qtbot):
 
 def answer(monkeypatch, value):
     asked = []
-    monkeypatch.setattr(mod, "ask_unsaved", lambda parent, can_skip=True: asked.append(1) or value)
+    monkeypatch.setattr(mod, "ask_unsaved", lambda parent, can_skip=True, verb="": asked.append(1) or value)
     return asked
 
 
@@ -538,3 +538,85 @@ def test_export_locked_while_sharing(page, win, client, photos, qtbot):
     assert not page.save_button.isEnabled()
     client.gate.set()
     wait_shared(win, qtbot)
+
+
+# --- Planla ---
+@pytest.fixture
+def plans(page, monkeypatch):
+    page.plan_button.show()
+    asked = []
+    page.plan_requested.connect(lambda: asked.append(1))
+    return asked
+
+
+def test_plan_buttons_hidden_without_planner(page):
+    assert page.plan_button.isHidden() and page.plans_button.isHidden()
+
+
+def test_plan_emits_only_when_ready(page, win, client, photos, qtbot, plans):
+    calls = count_shares(win)
+    page.plan()
+    assert plans == [] and not page.plan_button.isEnabled()
+    add(page, qtbot, photos[0])
+    page.caption_edit.setPlainText(" ".join(f"#e{i}" for i in range(35)))
+    page.plan()
+    assert plans == [] and not page.plan_button.isEnabled()
+    page.caption_edit.setPlainText("Merhaba")
+    page.plan_button.click()
+    assert plans == [1] and calls == []
+    client.gate = threading.Event()
+    page.share()
+    page.plan()
+    assert plans == [1] and not page.plan_button.isEnabled()
+    client.gate.set()
+    wait_shared(win, qtbot)
+
+
+@pytest.mark.parametrize("choice, asked", [("add", [1]), ("skip", [1]), ("cancel", [])])
+def test_plan_asks_for_unadded_edit(page, win, photos, qtbot, plans, monkeypatch, choice, asked):
+    add(page, qtbot, photos[0])
+    old = list(win.image_paths)
+    page.session.set(light=80)
+    verbs = []
+    monkeypatch.setattr(mod, "ask_unsaved", lambda p, can_skip=True, verb="": verbs.append(verb) or choice)
+    page.plan()
+    qtbot.waitUntil(lambda: not page.rendering)
+    assert plans == asked and verbs == ["planla"]
+    assert (win.image_paths != old) == (choice == "add")
+
+
+def test_change_while_preparing_cancels_plan(page, win, photos, qtbot, plans, monkeypatch):
+    gate = slow_render(monkeypatch)
+    answer(monkeypatch, "add")
+    page.open_path(photos[0])
+    page.plan()
+    win.caption_edit.setPlainText("başka")
+    gate.set()
+    qtbot.waitUntil(lambda: not page.rendering)
+    assert plans == [] and "planlanmadı" in page.notice.text() and len(win.image_paths) == 1
+
+
+def test_close_while_preparing_plan(page, win, photos, qtbot, plans, monkeypatch):
+    gate, calls = slow_render(monkeypatch), count_shares(win)
+    answer(monkeypatch, "add")
+    page.open_path(photos[0])
+    page.plan()
+    assert not page.may_close() and "planlanacak" in page.status.text()
+    gate.set()
+    page.shutdown()
+    assert plans == [] and calls == []
+
+
+def test_post_taken_clears_screen_and_canvas(page, win, photos, qtbot):
+    add(page, qtbot, photos[0])
+    win.caption_edit.setPlainText("Merhaba")
+    page.post_taken()
+    assert win.image_paths == [] and win.caption_edit.toPlainText() == ""
+    assert page.session.photo is None
+
+
+def test_post_taken_keeps_unadded_edit(page, win, photos, qtbot):
+    add(page, qtbot, photos[0])
+    page.session.set(light=80)
+    page.post_taken()
+    assert win.image_paths == [] and page.session.recipe.light == 80
