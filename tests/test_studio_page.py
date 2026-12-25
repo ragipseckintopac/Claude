@@ -114,7 +114,7 @@ def test_unsaved_edit_add_then_share_once(page, win, client, photos, qtbot, monk
 
 def test_share_with_empty_post_offers_to_add(page, win, client, photos, qtbot, monkeypatch):
     seen = []
-    monkeypatch.setattr(mod, "ask_unsaved", lambda parent, can_skip=True: seen.append(can_skip) or "add")
+    monkeypatch.setattr(mod, "ask_unsaved", lambda parent, can_skip=True, verb="": seen.append(can_skip) or "add")
     assert not page.share_button.isEnabled()
     page.open_path(photos[0])
     assert page.share_button.isEnabled()
