@@ -41,7 +41,33 @@ Hesap listesi alınamazsa hesap ID'si elle yazılabilir. Programı eskiden beri 
 API anahtarları işletim sisteminin güvenli kasasında saklanır (Windows Kimlik Bilgileri Yöneticisi,
 Mac'te Anahtar Zinciri). Kasa kullanılamazsa yeni anahtar yalnızca program açıkken hatırlanır.
 
-## Kullanım
+## Stüdyo
+
+Program stüdyo görünümüyle açılır. Sağ üstteki düğmeler hesap, renk, gece/gündüz ve ayarlar içindir.
+
+**Sol: fotoğraflar.** **+ Ekle → Klasör seç** ile ürün fotoğraflarının klasörünü bir kez seçersin; program
+hatırlar ve klasöre yeni eklenenleri kendiliğinden gösterir. Fotoğrafa tıklayınca ortaya gelir, sağ üstündeki
+yuvarlağa tıklayınca gönderiye eklenir ya da çıkar. *Hazırladıklarım* bölümünde düzenlediğin görseller
+(sağ tıkla silinir), *Şablonlar* bölümünde tek tıkla uygulanan düzenler durur.
+
+**Orta: düzenleme.** Çerçeveyi sürükleyerek taşı, köşesinden ya da fare tekerleğiyle büyütüp küçült. Oranı
+**Kırp** ile seç: kare, dikey 4:5, özgün ya da hikâye 9:16. **Yazı** ile görselin üstüne yazı koy ve sürükle.
+Altı stil, stil gücü, ışık, kontrast ve canlılık ayarı bilgisayarında çalışır: ücretsizdir ve internete görsel
+göndermez. **Önce / sonra** düğmesini basılı tutunca asıl fotoğraf görünür.
+
+**Sağ: önizleme ve paylaşım.** Gönderi ve hikâye aynı anda görünür; birine tıklayınca ortada o düzenlenir.
+**Gönderiye ekle** dedikten sonra **Paylaş**'a basarsın. **Bilgisayara kaydet** ile gönderi ve hikâye görselini
+bir klasöre alabilirsin; hikâyeyi Instagram'a telefondan kendin yüklersin.
+
+- Klasöründeki asıl fotoğraflar hiç değiştirilmez.
+- Ortadaki görseli eklemeden Paylaş'a basarsan program önce sorar.
+- Sol üstteki yuvarlağa tıklayıp profil fotoğrafını bir kez seçebilirsin (her hesap için ayrı).
+- Palet simgesinde altı renk vardır: Mavi, Mercan, Lavanta, Turkuaz, Fuşya, Klasik.
+- iPhone'un HEIC fotoğrafları bu sürümde açılmaz; klasörde varsa sayısı söylenir.
+- Eski ekrana **Klasik görünüm** ile dönersin, oradan **Stüdyo** ile geri gelirsin. Yarım işin ikisinde de
+  aynıdır. Ekranı 1180 pikselden dar bilgisayarlarda program klasik görünümle açılır.
+
+## Klasik görünüm
 
 1. **Görsel Yükle** → fotoğrafları seç (JPEG, PNG, WebP). İstemediğini ✕ ile kaldır.
 2. Açıklamayı yaz.
@@ -95,13 +121,13 @@ ya da elektrik gitse bile, bir sonraki açılışta yarım kalan gönderi ekrana
 
 ## Veriler nerede?
 
-Hesap listesi (anahtarlar hariç), kayıtlı açıklamalar, etiket grupları, taslak, geçmiş ve görsel kopyaları senin bilgisayarında `~/.instapaylas/` klasöründe durur. Windows'ta bu klasör `C:\Users\<ad>\.instapaylas` olur.
+Hesap listesi (anahtarlar hariç), kayıtlı açıklamalar, etiket grupları, taslak, geçmiş, stüdyoda hazırlanan görseller (`studio/`), şablonlar, profil fotoğrafları (`avatars/`) ve görsel kopyaları senin bilgisayarında `~/.instapaylas/` klasöründe durur. Windows'ta bu klasör `C:\Users\<ad>\.instapaylas` olur.
 
 ## Sınırlar
 
 - Gönderi başına 1–10 görsel, açıklama en fazla 2200 karakter.
 - Instagram, API ile 24 saatte en fazla 100 gönderiye izin verir.
-- Video, Reels ve hikâye bu sürümde yok.
+- Video, Reels ve hikâyeyi doğrudan paylaşmak bu sürümde yok (hikâye görseli bilgisayara kaydedilebilir).
 
 ## Tek dosyalık program oluşturma
 

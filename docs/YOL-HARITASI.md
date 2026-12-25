@@ -1,6 +1,6 @@
 # Yol Haritası ve Kaldığımız Yer
 
-Son güncelleme: 2026-12-24
+Son güncelleme: 2026-12-25
 
 ## Bitenler
 
@@ -11,6 +11,14 @@ Son güncelleme: 2026-12-24
 | 3 | Kayıtlı açıklamalar, Geçmiş (Hemen paylaş / Düzenle ve paylaş / Sil), gece/gündüz modu (kullanıcının paletleri) | `…/2026-12-20-aciklama-gecmis-tema-design.md` |
 | 4 | Etiket grupları ve otomatik taslak (eklenti olarak, çalışan koda dokunmadan) | `…/2026-12-24-etiket-gruplari-taslak-design.md` |
 | 5 | Kişiselleştirme: hesap profilleri, kurulum sihirbazı, hesap seçici, güvenli anahtar kasası (ticari planın 1. aşaması) | `…/2026-12-24-kisisellestirme-design.md` |
+| 6 | Stüdyo görünümü: klasör, düzenleme, stiller, şablonlar, gönderi ve hikâye önizlemesi, profil fotoğrafı, altı renk paleti | `…/2026-12-25-studyo-gorunumu-design.md` |
+
+### Sırada (kullanıcıyla konuşulan sıra)
+
+1. **Planla:** program açıkken zamanı gelen gönderiyi paylaşır; kaçırılan plan kendiliğinden paylaşılmaz, açılışta sorulur.
+2. **Yapay zekâ ile dönüştür:** Gemini, kullanıcının kendi anahtarıyla (görsel başına ücretli). Güncel fiyat ve
+   API belgesi henüz doğrulanmadı.
+3. Sonra: son gönderilerim bölümü, hikâyeyi doğrudan paylaşma (Windsor `create_story`), HEIC desteği.
 
 - Çalışma dalı: `claude/serene-wozniak-i51tm9`. Kullanıcı ana dala almak yerine dalı olduğu gibi bırakmayı seçti.
 - Son başarılı derleme: https://github.com/ragipseckintopac/Claude/actions/runs/50679077467 (Artifacts kısmında).
@@ -25,6 +33,7 @@ Ekran görüntüleri `docs/tasarim/` klasöründe:
 - `etiket-gece.png`
 - `sihirbaz-gunduz.png`, `sihirbaz-gece.png`
 - `hesaplar-gunduz.png`, `hesaplar-gece.png`
+- `studyo-gunduz.png`, `studyo-gece.png`
 
 ## Kullanıcının kararı: planlama böyle çalışacak
 

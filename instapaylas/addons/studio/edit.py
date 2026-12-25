@@ -119,7 +119,9 @@ def open_photo(path: Path, max_side: int | None = None) -> Image.Image:
     try:
         with Image.open(path) as opened:
             if max_side:
-                opened.draft("RGB", (max_side, max_side))  # büyük JPEG'i küçülterek çözer
+                # Büyük JPEG'i küçülterek çözer; oranlı istenirse kısa kenar gereksiz büyük açılmaz.
+                k = max_side / max(opened.size)
+                opened.draft("RGB", tuple(max(1, math.ceil(n * k)) for n in opened.size))
             img = _to_rgb_on_white(ImageOps.exif_transpose(opened))
     except (OSError, ValueError, SyntaxError, MemoryError, Image.DecompressionBombError) as exc:
         raise EditError(

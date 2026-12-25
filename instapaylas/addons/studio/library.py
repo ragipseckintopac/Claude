@@ -91,6 +91,7 @@ class PhotoModel(QAbstractListModel):
         self._paths: list[Path] = []
         self._rows: dict[Path, int] = {}
         self._marks: set[Path] = set()
+        self.titles: dict[Path, str] = {}  # dosya adı yerine gösterilecek ad
         self._images: OrderedDict[Path, QImage] = OrderedDict()
         self._jobs: dict[Path, _ThumbJob] = {}
         self._pool = QThreadPool(self)
@@ -125,7 +126,7 @@ class PhotoModel(QAbstractListModel):
             return None
         path = self._paths[index.row()]
         if role in (Qt.DisplayRole, Qt.ToolTipRole):
-            return path.name
+            return self.titles.get(path, path.name)
         if role == PATH:
             return path
         if role == MARKED:
@@ -238,7 +239,7 @@ class PhotoGrid(QListView):
         self.setSelectionMode(QListView.NoSelection)
         self.setVerticalScrollMode(QListView.ScrollPerPixel)
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
-        self.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOn)
+        self.setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded)
         self.setFrameShape(QFrame.NoFrame)
         self.setMouseTracking(True)
         self._deletable = deletable
@@ -422,7 +423,11 @@ class LibraryPanel(QWidget):
 
     def refresh(self) -> None:
         self._reload_folder()
-        made = self.store.list()
+        made, titles = self.store.list(), self.made_grid.model().titles
+        for path in made:
+            if path not in titles:
+                info = self.store.info(path)
+                titles[path] = info[0].name if info else path.name
         self.made_grid.model().set_paths(made)
         self.made_message.setVisible(not made)
 

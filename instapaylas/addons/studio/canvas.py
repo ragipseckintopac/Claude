@@ -5,7 +5,7 @@ from dataclasses import replace
 from pathlib import Path
 
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QAction, QColor, QLinearGradient, QPainter, QPainterPath, QPen
+from PySide6.QtGui import QAction, QColor, QFont, QFontMetrics, QLinearGradient, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import (
     QAbstractButton, QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QMenu, QPushButton, QSlider,
     QVBoxLayout, QWidget,
@@ -310,11 +310,13 @@ class TextBar(QFrame):
         self.edit = QLineEdit()
         self.edit.setPlaceholderText("Görselin üstüne yaz… (ör. YENİ SEZON)")
         self.edit.setMaxLength(200)
+        self.edit.setMinimumWidth(120)
         self.edit.textChanged.connect(self._typed)
         self.edit.editingFinished.connect(session.commit)
         self.size_slider = QSlider(Qt.Horizontal)
         self.size_slider.setRange(3, 20)
-        self.size_slider.setFixedWidth(84)
+        self.size_slider.setFixedWidth(60)
+        self.size_slider.setMinimumHeight(20)
         self.size_slider.setToolTip("Yazı boyu")
         self.size_slider.valueChanged.connect(self._sized)
         self.size_slider.sliderReleased.connect(session.commit)
@@ -332,16 +334,19 @@ class TextBar(QFrame):
             colors.addWidget(b)
             self.color_buttons[color] = b
         self.plate = ToolBar._button("Zemin")
+        self.plate.setProperty("tight", "true")
         self.plate.setCheckable(True)
         self.plate.setToolTip("Yazının arkasına renkli kutu koyar")
         self.plate.clicked.connect(self._plated)
-        self.clear_button = ToolBar._button("Kaldır")
+        self.clear_button = ToolBar._button("×")
+        self.clear_button.setToolTip("Yazıyı kaldır")
+        self.clear_button.setProperty("tight", "true")
         self.clear_button.clicked.connect(self._cleared)
         self.hint = QLabel()
         self.hint.setObjectName("muted")
         self.hint.hide()
         row = QHBoxLayout()
-        row.setSpacing(8)
+        row.setSpacing(6)
         row.addWidget(self.edit, 1)
         row.addWidget(self.size_slider)
         row.addLayout(colors)
@@ -417,6 +422,16 @@ class StyleCard(QAbstractButton):
     def sizeHint(self) -> QSize:
         return QSize(92, 62)
 
+    def name_font(self) -> QFont:
+        """Dar kartta ad sığana kadar küçülür."""
+        font = QFont(self.font())
+        font.setBold(True)
+        for size in (11, 10, 9, 8):
+            font.setPixelSize(size)
+            if QFontMetrics(font).horizontalAdvance(self.text()) <= self.width() - 8:
+                break
+        return font
+
     def paintEvent(self, event) -> None:
         c, p = COLORS, QPainter(self)
         p.setRenderHints(QPainter.Antialiasing | QPainter.SmoothPixmapTransform)
@@ -433,10 +448,7 @@ class StyleCard(QAbstractButton):
             shade.setColorAt(0, QColor(0, 0, 0, 0))
             shade.setColorAt(1, QColor(0, 0, 0, 200))
             p.fillRect(area.adjusted(0, area.height() - 30, 0, 0), shade)
-        font = p.font()
-        font.setPixelSize(11)
-        font.setBold(True)
-        p.setFont(font)
+        p.setFont(self.name_font())
         p.setPen(QColor("#FFFFFF" if self.image is not None else c["muted"]))
         p.drawText(area.adjusted(2, 0, -2, -5), Qt.AlignHCenter | Qt.AlignBottom, self.text())
         p.setClipping(False)
@@ -483,6 +495,7 @@ class StylePanel(QFrame):
                                          ("contrast", "Kontrast"), ("vivid", "Canlılık"))):
             slider = QSlider(Qt.Horizontal)
             slider.setRange(0, 100)
+            slider.setMinimumHeight(20)
             slider.setAccessibleName(name)
             slider.setProperty("field", key)
             slider.valueChanged.connect(self._slid)

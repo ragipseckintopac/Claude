@@ -30,7 +30,7 @@ class EditSession(QObject):
         self.target = "feed"
         self.saved: Path | None = None  # gönderideki karşılığı
         self._saved_recipe: Recipe | None = None
-        self._small = None
+        self._small = self._tiny = None
         self._base = self.recipe
         self._undo: list[Recipe] = []
 
@@ -38,7 +38,7 @@ class EditSession(QObject):
     def open(self, path: Path, recipe: Recipe | None = None, saved: Path | None = None) -> None:
         """Açılamazsa EditError fırlatır ve eldeki fotoğrafı bırakmaz."""
         small = open_photo(path, VIEW_SIDE)
-        self._small, self.photo = small, Path(path)
+        self._small, self._tiny, self.photo = small, None, Path(path)
         self.recipe = self._base = recipe or Recipe()
         self._undo = []
         self.saved = saved
@@ -145,6 +145,9 @@ class EditSession(QObject):
         return to_qimage(render(self._small, self.recipe, self.target, 640))
 
     def styled(self, style: str) -> QImage:
-        img = render(self._small, Recipe(style=style, strength=100 if style == "siyah_beyaz" else 75,
+        if self._tiny is None:
+            self._tiny = self._small.copy()
+            self._tiny.thumbnail((240, 240))
+        img = render(self._tiny, Recipe(style=style, strength=100 if style == "siyah_beyaz" else 75,
                                          turns=self.recipe.turns), "feed", 150)
         return to_qimage(img)

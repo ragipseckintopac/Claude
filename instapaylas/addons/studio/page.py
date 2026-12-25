@@ -91,6 +91,11 @@ def _free_path(folder: Path, name: str) -> Path:
     return path
 
 
+class _CaptionBox(QPlainTextEdit):
+    def sizeHint(self) -> QSize:
+        return QSize(200, 74)  # kalan yeri doldurur, sütunu gereksiz uzatmaz
+
+
 class StudioPage(QWidget):
     classic_requested = Signal()
 
@@ -324,12 +329,12 @@ class StudioPage(QWidget):
         caption_head = QHBoxLayout()
         caption_head.addWidget(caption_title, 1)
         caption_head.addWidget(self.captions_button)
-        self.caption_edit = QPlainTextEdit()
+        self.caption_edit = _CaptionBox()
         self.caption_edit.setPlaceholderText("Gönderi açıklamasını yaz…")
         self.caption_edit.setMinimumHeight(74)
         self.caption_edit.textChanged.connect(self._caption_typed)
         self.captions_panel = cp.CaptionsPanel(w.captions, current_text=self.caption_edit.toPlainText)
-        self.captions_panel.setMinimumHeight(210)
+        self.captions_panel.setMinimumHeight(170)
         self.captions_panel.chosen.connect(self._caption_chosen)
         self.captions_panel.hide()
         shared = getattr(w, "_addons", {}).get("etiket_gruplari")
@@ -349,11 +354,11 @@ class StudioPage(QWidget):
         col.addLayout(previews)
         col.addWidget(self.strip)
         col.addLayout(caption_head)
-        col.addWidget(self.captions_panel)
+        col.addWidget(self.captions_panel, 1)
         col.addWidget(self.caption_edit, 1)
         col.addLayout(counts)
         col.addWidget(self.tag_bar)
-        scroll = QScrollArea()
+        self.right_scroll = scroll = QScrollArea()
         scroll.setWidgetResizable(True)
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         scroll.setWidget(inner)
@@ -454,6 +459,7 @@ QPushButton#linkButton {{ background: transparent; border: none; color: {c['acce
 QPushButton#linkButton:disabled {{ color: {c['muted']}; }}
 QFrame#toolBar {{ background: {c['card']}; border: 1px solid {c['line']}; border-radius: 13px; }}
 QPushButton#toolButton {{ background: transparent; border: none; border-radius: 9px; padding: 7px 12px; }}
+QPushButton#toolButton[tight="true"] {{ padding: 7px 9px; }}
 QPushButton#toolButton:hover {{ background: {c['soft']}; }}
 QPushButton#toolButton:checked {{ background: {c['accent_soft']}; color: {c['accent']}; }}
 QPushButton#toolButton:disabled {{ color: {c['muted']}; }}
@@ -877,6 +883,7 @@ QSlider::sub-page:horizontal:disabled, QSlider::handle:horizontal:disabled {{ ba
     def _toggle_captions(self, on: bool) -> None:
         if on:
             self.captions_panel.refresh()
+        self.caption_edit.setVisible(not on)  # liste kutunun yerini alır, sütun taşmaz
         self.captions_panel.setVisible(on)
 
     def _caption_chosen(self, cap_id: str) -> None:
