@@ -64,8 +64,9 @@ def title(w):
     return w.findChild(QLabel, "brandTitle").text()
 
 
-def test_first_in_addon_list():
-    assert addons.ADDONS[0][0] == "hesaplar"
+def test_before_draft_in_addon_list():
+    names = [name for name, _ in addons.ADDONS]
+    assert names.index("hesaplar") < names.index("otomatik_taslak")
 
 
 def test_migrated_profile_applied(qtbot, opened):

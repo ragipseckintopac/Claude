@@ -9,6 +9,9 @@ import logging
 
 log = logging.getLogger(__name__)
 
+def _single(window):
+    from .planner import single
+    return single.install(window)
 
 
 def _profiles(window):
@@ -37,7 +40,8 @@ def _studio(window):
 
 
 ADDONS: list = [
-    ("hesaplar", _profiles),  # ilk sırada: taslağın açılış mesajının üzerine yazmasın
+    ("tek_kopya", _single),  # en önce: program zaten açıksa burada kapanır
+    ("hesaplar", _profiles),  # taslaktan önce: taslağın açılış mesajının üzerine yazmasın
     ("paletler", _palettes),
     ("etiket_gruplari", _tag_bar),
     ("otomatik_taslak", _draft_watch),
