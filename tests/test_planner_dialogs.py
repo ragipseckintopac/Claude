@@ -242,3 +242,19 @@ def test_long_caption_and_missing_image_fit(store, dialog, images, qtbot):
     assert dialog.scroll.widget().width() <= dialog.scroll.viewport().width()
     assert "bulunamadı" in dialog.rows[0].error_label.text()
     assert not dialog.rows[0].buttons[0].isEnabled()
+
+
+def test_quarter_steps(qtbot):
+    d, _ = make(qtbot)
+    d.later_button.click()
+    d.later_button.click()
+    assert d.value() == at(2026, 12, 26, 20, 30)
+    d.earlier_button.click()
+    assert d.value() == at(2026, 12, 26, 20, 15)
+
+
+def test_button_texts(qtbot):
+    assert make(qtbot)[0].plan_button.text() == "Planla"
+    d = mod.PlanDialog("@a", lambda w: 0, None, lambda: NOW, button="Kaydet")
+    qtbot.addWidget(d)
+    assert d.plan_button.text() == "Kaydet"

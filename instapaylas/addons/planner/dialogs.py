@@ -1,6 +1,7 @@
 """Planla (gün ve saat) ve Planlananlar pencereleri."""
 from __future__ import annotations
 
+import re
 from datetime import datetime, timedelta
 from typing import Callable
 
@@ -62,17 +63,40 @@ class PlanDialog(QDialog):
         self.date_edit.setLocale(turkish)
         self.date_edit.calendarWidget().setLocale(turkish)
         self.date_edit.setDisplayFormat("d MMMM yyyy")
+        arrow = QLabel("▾")  # tıklama altındaki takvim düğmesine geçer
+        arrow.setObjectName("muted")
+        arrow.setAttribute(Qt.WA_TransparentForMouseEvents)
+        inside = QHBoxLayout(self.date_edit)
+        inside.setContentsMargins(0, 0, 10, 0)
+        inside.addWidget(arrow, 0, Qt.AlignRight | Qt.AlignVCenter)
         self.date_edit.setMinimumDate(QDate(current.year, current.month, current.day))
         self.time_edit = QTimeEdit(QTime(start.hour, start.minute))
         self.time_edit.setObjectName("planField")
         self.time_edit.setDisplayFormat("HH:mm")
         self.time_edit.setWrapping(True)
+        self.time_edit.setButtonSymbols(QTimeEdit.NoButtons)
+        self.earlier_button, self.later_button = QToolButton(), QToolButton()
+        clock = QWidget()
+        steps = QHBoxLayout(clock)
+        steps.setContentsMargins(0, 0, 0, 0)
+        steps.setSpacing(6)
+        steps.addWidget(self.time_edit, 1)
+        for step, sign, tip, action in (
+                (self.earlier_button, "−", "15 dakika önce", self._earlier),
+                (self.later_button, "+", "15 dakika sonra", self._later)):
+            step.setObjectName("iconButton")
+            step.setText(sign)
+            step.setToolTip(tip)
+            step.setFixedSize(36, 36)
+            step.setAutoRepeat(True)
+            step.clicked.connect(action)
+            steps.addWidget(step)
         fields = QHBoxLayout()
         fields.setSpacing(12)
-        for name, field, stretch in (("Gün", self.date_edit, 2), ("Saat", self.time_edit, 1)):
+        for name, field, stretch in (("Gün", self.date_edit, 2), ("Saat", clock, 1)):
             label = QLabel(name)
             label.setObjectName("muted")
-            label.setBuddy(field)
+            label.setBuddy(self.time_edit if field is clock else field)
             column = QVBoxLayout()
             column.setSpacing(4)
             column.addWidget(label)
@@ -115,10 +139,17 @@ class PlanDialog(QDialog):
         self.setStyleSheet(f"""
 QDateEdit#planField, QTimeEdit#planField {{ background: {c['soft']}; color: {c['ink']};
     border: 1px solid {c['line']}; border-radius: 10px; padding: 8px 10px; font-size: 15px; }}
+QDateEdit#planField::drop-down {{ border: none; width: 26px; }}
 QDateEdit#planField:focus, QTimeEdit#planField:focus {{ border-color: {c['accent']}; }}
 QLabel#planSummary {{ font-weight: 600; }}
 """)
         self._update()
+
+    def _earlier(self, *_) -> None:
+        self.time_edit.setTime(self.time_edit.time().addSecs(-900))
+
+    def _later(self, *_) -> None:
+        self.time_edit.setTime(self.time_edit.time().addSecs(900))
 
     def value(self) -> datetime:
         day, hour = self.date_edit.date(), self.time_edit.time()
@@ -181,6 +212,11 @@ def confirm_delete(parent, plan: Plan) -> bool:
     return _run(_ask(parent, "Planı sil", "Bu plan silinsin mi? Gönderi paylaşılmayacak.", "Sil"))
 
 
+def _breakable(text: str) -> str:
+    """Uzun bağlantı gibi boşluksuz parçalar satırı taşırmasın."""
+    return re.sub(r"(\S{24})(?=\S)", "\\1\u200b", text)
+
+
 class PlanRow(QFrame):
     def __init__(self, plan: Plan, store: PlanStore, dialog: "PlansDialog") -> None:
         super().__init__()
@@ -204,7 +240,7 @@ class PlanRow(QFrame):
         when.setWordWrap(True)
         self.state_label = QLabel(f"{STATE_TEXT[plan.state]} · {plan.account_name}{count}")
         self.state_label.setObjectName("muted")
-        self.caption_label = QLabel(_caption_preview(plan.caption))
+        self.caption_label = QLabel(_breakable(_caption_preview(plan.caption)))
         errors = [plan.error] if plan.error else []
         if missing:
             errors.append("Görselleri bulunamadı.")

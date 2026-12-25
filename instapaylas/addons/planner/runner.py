@@ -98,7 +98,8 @@ class PlanRunner(QObject):
                  interval_ms: int = 15000) -> None:
         super().__init__(window)
         self.window_, self.store, self.now = window, store, now
-        self.enabled = True
+        self.enabled = True  # programın ikinci kopyasında kapalıdır
+        self._stopped = False
         self._job: _Job | None = None
         self._pool = QThreadPool(self)
         self._pool.setMaxThreadCount(1)
@@ -112,11 +113,13 @@ class PlanRunner(QObject):
         return self._job is not None
 
     def start(self) -> None:
+        self._stopped = False
         self._timer.start()
 
     def stop(self) -> None:
+        """Pencere kapandı: bundan sonra hiçbir şey paylaşılmaz."""
         self._timer.stop()
-        self.enabled = False
+        self._stopped = True
 
     def wait(self, ms: int = 5000) -> None:
         self._pool.waitForDone(ms)
@@ -126,7 +129,7 @@ class PlanRunner(QObject):
             QTimer.singleShot(0, self.tick)
 
     def tick(self) -> None:
-        if not self.enabled:
+        if not self.enabled or self._stopped:
             return
         now = self.now()
         missed = self.store.mark_missed(now)
@@ -143,7 +146,7 @@ class PlanRunner(QObject):
         return plan is not None and self._send(plan)
 
     def _send(self, plan: Plan) -> bool:
-        if not self.enabled or self.sending or self.window_._busy:
+        if not self.enabled or self._stopped or self.sending or self.window_._busy:
             return False
         try:
             client = client_for(self.window_, plan)

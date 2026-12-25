@@ -262,3 +262,13 @@ def test_old_mode_uses_window_account(win, client, images):
     other = PlanStore().add(images(1), "", EIGHT, "", "999", "@x")
     with pytest.raises(mod.AccountGone):
         mod.client_for(win, other)
+
+
+def test_stopped_runner_never_shares(runner, clock, fake, images, win, qtbot):
+    plan = add(runner, images)
+    clock.value = EIGHT
+    runner.stop()
+    win._set_busy(True)
+    win._set_busy(False)
+    qtbot.wait(30)
+    assert not runner.share_now(plan.id) and fake.posts == []
