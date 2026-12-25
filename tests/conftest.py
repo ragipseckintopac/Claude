@@ -13,6 +13,20 @@ def isolated_config(tmp_path, monkeypatch):
     monkeypatch.setenv("INSTAPAYLAS_CONFIG", str(tmp_path / "c.json"))
 
 
+@pytest.fixture(autouse=True)
+def original_palettes():
+    """Palet eklentisi PALETTES'i yerinde değiştirir; her testten sonra geri alınır."""
+    import copy
+    from instapaylas.ui import theme
+    saved, colors = copy.deepcopy(theme.PALETTES), dict(theme.COLORS)
+    yield
+    for mode, values in saved.items():
+        theme.PALETTES[mode].clear()
+        theme.PALETTES[mode].update(values)
+    theme.COLORS.clear()
+    theme.COLORS.update(colors)
+
+
 class MemoryBackend:
     """Bellek içi kasa arka ucu: testler gerçek kasaya dokunmaz."""
 

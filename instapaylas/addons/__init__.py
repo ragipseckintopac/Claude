@@ -16,6 +16,11 @@ def _profiles(window):
     return profile_bar.install(window)
 
 
+def _palettes(window):
+    from . import palettes
+    return palettes.install(window)
+
+
 def _tag_bar(window):
     from . import tag_bar
     return tag_bar.install(window)
@@ -28,6 +33,7 @@ def _draft_watch(window):
 
 ADDONS: list = [
     ("hesaplar", _profiles),  # ilk sırada: taslağın açılış mesajının üzerine yazmasın
+    ("paletler", _palettes),
     ("etiket_gruplari", _tag_bar),
     ("otomatik_taslak", _draft_watch),
 ]
