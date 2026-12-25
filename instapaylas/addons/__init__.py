@@ -39,13 +39,19 @@ def _studio(window):
     return install.install(window)
 
 
+def _planner(window):
+    from .planner import install
+    return install.install(window)
+
+
 ADDONS: list = [
     ("tek_kopya", _single),  # en önce: program zaten açıksa burada kapanır
     ("hesaplar", _profiles),  # taslaktan önce: taslağın açılış mesajının üzerine yazmasın
     ("paletler", _palettes),
     ("etiket_gruplari", _tag_bar),
     ("otomatik_taslak", _draft_watch),
-    ("studyo", _studio),  # en sonda: diğerleri klasik başlığı ve yerleşimi arar
+    ("studyo", _studio),  # yukarıdakiler klasik başlığı ve yerleşimi arar
+    ("planla", _planner),  # stüdyonun düğmelerine bağlanır, kapanışı ondan önce görür
 ]
 
 

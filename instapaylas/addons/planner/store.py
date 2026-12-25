@@ -42,6 +42,7 @@ class Plan:
     state: str = WAITING
     error: str = ""
     created: str = ""
+    sources: tuple[str, ...] = ()  # kopyaların asılları; yalnızca düzenlerken kullanılır
 
     @property
     def when(self) -> datetime:
@@ -55,7 +56,8 @@ def _read(item) -> Plan | None:
             images=tuple(str(x) for x in item["images"]), profile_id=str(item["profile_id"]),
             account_id=str(item["account_id"]), account_name=str(item["account_name"]),
             state=str(item["state"]), error=str(item.get("error", "")),
-            created=str(item.get("created", "")))
+            created=str(item.get("created", "")),
+            sources=tuple(str(x) for x in item.get("sources") or ()))
         valid = (_ID.fullmatch(plan.id) and plan.when.tzinfo is not None and plan.state in STATES
                  and plan.images and all(_IMAGE.fullmatch(n) for n in plan.images))
     except (KeyError, TypeError, ValueError, AttributeError):
@@ -129,7 +131,8 @@ class PlanStore:
                 names.append(name)
             part.rename(folder)
             plan = Plan(plan_id, due.isoformat(timespec="seconds"), caption, tuple(names),
-                        profile_id, account_id, account_name, created=now_iso())
+                        profile_id, account_id, account_name, created=now_iso(),
+                        sources=tuple(str(p) for p in paths))
             with self._lock:
                 self._save(self._items + [plan])
         except OSError:
