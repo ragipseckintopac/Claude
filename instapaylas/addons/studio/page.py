@@ -261,7 +261,7 @@ class StudioPage(QWidget):
         row.addWidget(self.avatar_button)
         row.addLayout(names)
         row.addSpacing(22)
-        for b in (here, self.history_button, self.classic_button):
+        for b in (here, self.history_button, self.plans_button, self.classic_button):
             row.addWidget(b)
         row.addStretch(1)
         for b in (self.account_button, self.palette_button, self.theme_button, self.settings_button):

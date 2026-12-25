@@ -76,12 +76,15 @@ Artifacts bölümünde olur.
 | `instapaylas/addons/profile_wizard.py`, `profile_manage.py` | Kurulum sihirbazı ve hesap yönetimi |
 | `instapaylas/addons/providers/` | Ara programlar. Yeni biri eklenirken `__init__.py`'deki kurallara uyulur |
 | `instapaylas/addons/palettes.py` | Altı renk paleti. `PALETTES` sözlüğünü yerinde günceller (testlerde `conftest.py` geri alır) |
-| `instapaylas/addons/studio/install.py` | Klasik ekranı `QStackedWidget` içine alır, stüdyoyu yanına koyar. Eklentilerin **en sonuncusu** olmalı |
+| `instapaylas/addons/studio/install.py` | Klasik ekranı `QStackedWidget` içine alır, stüdyoyu yanına koyar. Eklentilerde yalnızca `planla` bundan sonra gelir |
 | `instapaylas/addons/studio/page.py` | Stüdyo sayfası. `attach` yalnızca `window._refresh` ve `status_label.setText`'i sarar; paylaşım `window._share` ile başlar |
 | `instapaylas/addons/studio/edit.py` | Qt'siz görüntü motoru: `render(foto, tarif, "feed"/"story")`. Tuval, önizleme ve kayıt aynı işlevi kullanır |
 | `instapaylas/addons/studio/session.py`, `canvas.py` | Açık fotoğraf ve geri alma; tuval, araçlar, yazı ve stil paneli |
 | `instapaylas/addons/studio/library.py`, `store.py`, `templates.py` | Sol sütun; hazırlanan görseller (`studio/`); şablonlar (`templates.json`) |
 | `instapaylas/addons/studio/preview.py`, `avatar.py` | Gönderi ve hikâye önizlemesi, gönderi şeridi; hesap başına profil fotoğrafı (`avatars/`) |
+| `instapaylas/addons/planner/store.py`, `runner.py` | Planlar (`plans.json`, `plans/<id>/`) ve saati gelince paylaşma. "Paylaşılıyor" istekten önce diske yazılır; hiçbir hatada yeniden denenmez |
+| `instapaylas/addons/planner/single.py` | Programın tek kopyası (`program.lock`). Eklentilerin **ilki** olmalı: ikinci kopya aynı planı iki kez paylaşırdı |
+| `instapaylas/addons/planner/tray.py`, `dialogs.py`, `install.py` | Saatin yanındaki simge ve kapanış; Planla ve Planlananlar pencereleri; bağlama |
 
 ## Bilinen tuzaklar
 

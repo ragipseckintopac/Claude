@@ -67,6 +67,16 @@ bir klasöre alabilirsin; hikâyeyi Instagram'a telefondan kendin yüklersin.
 - Eski ekrana **Klasik görünüm** ile dönersin, oradan **Stüdyo** ile geri gelirsin. Yarım işin ikisinde de
   aynıdır. Ekranı 1180 pikselden dar bilgisayarlarda program klasik görünümle açılır.
 
+## Planla
+
+1. Stüdyoda gönderini hazırla, **Planla**'ya bas, gün ve saati seç.
+2. Üstteki **Planlananlar** listesinden saati değiştirebilir, düzenleyebilir, silebilir ya da hemen paylaşabilirsin.
+3. Bekleyen plan varken pencereyi kapatınca program saatin yanında çalışmaya devam eder. Tamamen
+   kapatmak için simgeye sağ tıkla, **Çıkış** de.
+
+Saatinde paylaşılması için bilgisayar açık ve uyanık olmalı. 10 dakikadan fazla geciken gönderi kendiliğinden
+paylaşılmaz, sana sorulur. Sonucu belli olmayan gönderi yeniden gönderilmez; önce Instagram'da kontrol edersin.
+
 ## Klasik görünüm
 
 1. **Görsel Yükle** → fotoğrafları seç (JPEG, PNG, WebP). İstemediğini ✕ ile kaldır.

@@ -12,10 +12,11 @@ Son güncelleme: 2026-12-25
 | 4 | Etiket grupları ve otomatik taslak (eklenti olarak, çalışan koda dokunmadan) | `…/2026-12-24-etiket-gruplari-taslak-design.md` |
 | 5 | Kişiselleştirme: hesap profilleri, kurulum sihirbazı, hesap seçici, güvenli anahtar kasası (ticari planın 1. aşaması) | `…/2026-12-24-kisisellestirme-design.md` |
 | 6 | Stüdyo görünümü: klasör, düzenleme, stiller, şablonlar, gönderi ve hikâye önizlemesi, profil fotoğrafı, altı renk paleti | `…/2026-12-25-studyo-gorunumu-design.md` |
+| 7 | Planla: saatinde paylaşma, Planlananlar listesi, saatin yanında çalışma, programın tek kopyası | `…/2026-12-25-planla-design.md` |
 
 ### Sırada (kullanıcıyla konuşulan sıra)
 
-1. **Planla:** program açıkken zamanı gelen gönderiyi paylaşır; kaçırılan plan kendiliğinden paylaşılmaz, açılışta sorulur.
+1. **Planla'nın devamı:** program kapalıyken Windows bildirimi (kullanıcı istemişti) ve Windows açılınca kendiliğinden başlama.
 2. **Yapay zekâ ile dönüştür:** Gemini, kullanıcının kendi anahtarıyla (görsel başına ücretli). Güncel fiyat ve
    API belgesi henüz doğrulanmadı.
 3. Sonra: son gönderilerim bölümü, hikâyeyi doğrudan paylaşma (Windsor `create_story`), HEIC desteği.
@@ -23,6 +24,9 @@ Son güncelleme: 2026-12-25
 - Çalışma dalı: `claude/serene-wozniak-i51tm9`. Kullanıcı ana dala almak yerine dalı olduğu gibi bırakmayı seçti.
 - Son başarılı derleme: https://github.com/ragipseckintopac/Claude/actions/runs/51851176601 (Artifacts kısmında).
 - Ticari plan ve sıradaki aşamalar: `docs/TICARI-PLAN.md`.
+
+Gerçek Windows'ta kullanıcının deneyeceği (burada denenemez): saatin yanındaki simge ve bildirimler, pencere
+kapatılınca küçülme, bekleyen plan varken Windows'u kapatma, programı ikinci kez açma, uykudan uyanma.
 
 Ekran görüntüleri `docs/tasarim/` klasöründe:
 - `uygulama-gunduz.png`
@@ -34,6 +38,7 @@ Ekran görüntüleri `docs/tasarim/` klasöründe:
 - `sihirbaz-gunduz.png`, `sihirbaz-gece.png`
 - `hesaplar-gunduz.png`, `hesaplar-gece.png`
 - `studyo-gunduz.png`, `studyo-gece.png`
+- `planla-gunduz.png`, `planla-gece.png`, `planlananlar-gunduz.png`, `planlananlar-gece.png`
 
 ## Kullanıcının kararı: planlama böyle çalışacak
 

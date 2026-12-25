@@ -295,3 +295,14 @@ def test_corrupt_plans_are_told(win, client):
     planner = start(win, client)
     assert "Planların okunamadı" in win.status_label.text()
     planner.close()
+
+
+def test_buttons_stand_in_the_studio(planner, win, qtbot):
+    page = win.studio_page
+    win.show()
+    qtbot.wait(20)
+    for button in (page.plans_button, page.plan_button):
+        assert button.window() is win and button.isVisible()
+    order = [b.mapTo(page, b.rect().topLeft()).x()
+             for b in (page.history_button, page.plans_button, page.classic_button)]
+    assert order == sorted(order) and len(set(order)) == 3

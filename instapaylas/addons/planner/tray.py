@@ -90,10 +90,6 @@ class TrayController(QObject):
 
     def uninstall(self) -> None:
         self.window_.removeEventFilter(self)
-        try:
-            QApplication.instance().commitDataRequest.disconnect(self.session_ending)
-        except (RuntimeError, TypeError):
-            pass
         self._teardown()
 
     def _teardown(self) -> None:
