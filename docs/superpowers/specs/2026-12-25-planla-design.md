@@ -1,6 +1,6 @@
 # Planla: tasarım
 
-Durum: kullanıcının onayını bekliyor.
+Durum: kullanıcı 2026-12-25'te onayladı.
 
 ## Amaç
 
