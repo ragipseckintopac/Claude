@@ -1,6 +1,6 @@
 # Stüdyo görünümü: tasarım
 
-Durum: kullanıcı onayı bekliyor. Taslak görsel: `docs/tasarim/studyo-taslak.png`
+Durum: kullanıcı 2026-12-25'te onayladı. Taslak görsel: `docs/tasarim/studyo-taslak.png`
 
 ## Amaç
 
@@ -72,6 +72,17 @@ kalıcı dosyaya bakar. Taslakta ya da gönderide duran dosya silinmez.
 
 **Paletler:** Mavi (açılışta gelen, örnek görseldeki), Mercan, Lavanta, Turkuaz, Fuşya, Klasik. Her
 birinin gündüzü ve gecesi vardır; yazı kontrastı en az 4,5.
+
+## Planlarken netleşenler (benim kararlarım)
+
+- Gönderi kırpması 1:1 (açılıştaki), 4:5 ya da özgün. 9:16 yalnızca hikâyenindir. Gönderi ya da hikâye
+  önizlemesine tıklamak ortadaki tuvali o biçime geçirir. Stil, ışık ve döndürme ikisinde ortaktır.
+- Sağ sütunda gönderideki fotoğrafların küçük bir şeridi olur: sıra numarası, çıkarma, "Kapak yap".
+- Ortadaki düzenleme gönderiye eklenmeden Paylaş'a basılırsa sorulur: Ekle ve paylaş / Eklemeden
+  paylaş / Vazgeç.
+- Görsel yazısı için Inter yazı tipi programla gelir (açık lisans, OFL). Emoji görsel yazısında çıkmaz.
+- iPhone'un HEIC dosyaları açılamaz; klasörde varsa sayısı söylenir.
+- Ekran 1180 pikselden darsa program klasik görünümle açılır.
 
 ## Hatalar
 
