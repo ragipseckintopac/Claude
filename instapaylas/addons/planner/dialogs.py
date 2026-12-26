@@ -8,7 +8,7 @@ from typing import Callable
 from PySide6.QtCore import QDate, QLocale, Qt, QTime, QUrl, Signal
 from PySide6.QtGui import QAction, QDesktopServices
 from PySide6.QtWidgets import (
-    QDateEdit, QDialog, QFrame, QHBoxLayout, QLabel, QMenu, QMessageBox, QPushButton, QScrollArea,
+    QDateEdit, QDialog, QFrame, QHBoxLayout, QLabel, QMenu, QMessageBox, QPushButton, QScrollArea, QSizePolicy,
     QTimeEdit, QToolButton, QVBoxLayout, QWidget,
 )
 
@@ -214,7 +214,7 @@ def confirm_delete(parent, plan: Plan) -> bool:
 
 def _breakable(text: str) -> str:
     """Uzun bağlantı gibi boşluksuz parçalar satırı taşırmasın."""
-    return re.sub(r"(\S{24})(?=\S)", "\\1\u200b", text)
+    return re.sub(r"(\S{12})(?=\S)", "\\1\u200b", text)
 
 
 class PlanRow(QFrame):
@@ -246,7 +246,7 @@ class PlanRow(QFrame):
             errors.append("Görselleri bulunamadı.")
         if plan.state == UNSURE:
             errors.append("Önce Instagram'da kontrol et.")
-        self.error_label = QLabel(" ".join(errors))
+        self.error_label = QLabel(_breakable(" ".join(errors)))
         self.error_label.setObjectName("warning")
         self.error_label.setVisible(bool(errors))
         texts = QVBoxLayout()
@@ -255,7 +255,9 @@ class PlanRow(QFrame):
         for label in (self.state_label, self.caption_label, self.error_label):
             label.setTextFormat(Qt.PlainText)
             label.setWordWrap(True)
-            label.setMinimumWidth(0)
+            policy = label.sizePolicy()  # metin düğmeleri dışarı itmesin; satır kırıp uzasın
+            policy.setHorizontalPolicy(QSizePolicy.Ignored)
+            label.setSizePolicy(policy)
             texts.addWidget(label)
         texts.addStretch(1)
 

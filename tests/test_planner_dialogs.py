@@ -244,6 +244,29 @@ def test_long_caption_and_missing_image_fit(store, dialog, images, qtbot):
     assert not dialog.rows[0].buttons[0].isEnabled()
 
 
+@pytest.mark.parametrize("state", [FAILED, UNSURE, None])
+def test_wide_letters_do_not_push_buttons_out(store, dialog, images, qtbot, qapp, state):
+    """Windows'ta yazı daha geniş çıkabilir ya da kullanıcı büyütmüş olabilir."""
+    font = qapp.font()
+    wide = qapp.font()
+    wide.setPointSizeF(font.pointSizeF() * 1.6)
+    qapp.setFont(wide)
+    try:
+        plan = add(store, images, caption="çok" * 400)
+        if state:
+            store.finish(plan.id, state, "Uzunkelime" * 30)
+        dialog.resize(dialog.minimumWidth(), 500)
+        dialog.refresh()
+        dialog.show()
+        qtbot.wait(20)
+        assert dialog.scroll.widget().width() <= dialog.scroll.viewport().width()
+        row = dialog.rows[0]
+        for label in (row.state_label, row.caption_label, row.error_label):
+            assert not label.isVisible() or label.height() >= label.heightForWidth(label.width())
+    finally:
+        qapp.setFont(font)
+
+
 def test_quarter_steps(qtbot):
     d, _ = make(qtbot)
     d.later_button.click()
