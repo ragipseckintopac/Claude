@@ -10,6 +10,7 @@ from PySide6.QtCore import QObject, QTimer
 from ...images import ImageError, prepare_image
 from ...ui.history_dialog import confirm_replace
 from ..draft import DraftStore
+from ..profile_bar import handle
 from ..studio.avatar import active_account
 from ..studio.edit import EditError
 from .dialogs import CHANGED, NOT_SAVED, PlansDialog, ask_time, when_text
@@ -19,7 +20,8 @@ from .tray import TrayController
 
 log = logging.getLogger(__name__)
 
-SECOND_COPY = "Program zaten açık; planlar öteki pencerede çalışıyor."
+SECOND_COPY = ("Planlar bu pencerede çalışmıyor; program zaten açık olabilir. "
+               "Ötekini kapatıp programı yeniden aç.")
 UNREADABLE = "Planların okunamadı; dosyanın yedeği alındı. Gönderilerini yeniden planla."
 
 
@@ -51,6 +53,7 @@ class Planner(QObject):
         if self.store.warning:
             self.window_.status_label.setText(UNREADABLE)
         if not self.owner:
+            self._tell(SECOND_COPY)
             return
         draft = DraftStore().load()
         self.store.clean(self.window_.paths_in_use() + (draft.paths if draft else []))
@@ -70,7 +73,9 @@ class Planner(QObject):
         self.tray.uninstall()
 
     def _count(self) -> None:
-        if self.page is not None:
+        if self.page is not None and not self.owner:
+            self.page.plans_button.setText("Planlar çalışmıyor")
+        elif self.page is not None:
             count = len(self.store.list())
             self.page.plans_button.setText(f"Planlananlar ({count})" if count else "Planlananlar")
 
@@ -85,7 +90,7 @@ class Planner(QObject):
 
     def open_plans(self, *_) -> None:
         if not self.owner:
-            self.window_.status_label.setText(SECOND_COPY)
+            self._tell(SECOND_COPY)
             return
         if self.dialog is None:
             self.dialog = PlansDialog(self.store, self.runner, self.now, self.window_)
@@ -105,9 +110,12 @@ class Planner(QObject):
             w._open_settings()
             return
         profile_id, _, user = active_account(w)
+        manager = getattr(w, "profile_manager", None)
+        profile = manager.store.active() if manager else None
+        name = handle(profile) if profile else f"@{user}"
         paths, caption = [Path(p) for p in w.image_paths], w.caption_edit.toPlainText()
         account_id = w.config.account_id
-        when = ask_time(page, self.store, f"@{user}", self._start_at, self.now)
+        when = ask_time(page, self.store, name, self._start_at, self.now)
         if when is None or w._busy or page.rendering or not paths:
             return
         self._planning = (paths, caption, account_id)
@@ -121,7 +129,7 @@ class Planner(QObject):
                     except ImageError as exc:
                         raise EditError(str(exc)) from None
             try:
-                return store.add(paths, caption, when, profile_id, account_id, f"@{user}")
+                return store.add(paths, caption, when, profile_id, account_id, name)
             except OSError:
                 raise EditError("Plan kaydedilemedi. Disk dolu olabilir.") from None
 
@@ -141,11 +149,17 @@ class Planner(QObject):
                 w.config.account_id) == self._planning
         if same:
             page.post_taken()
+            self._flush_draft()  # planlanan gönderi taslakta kalıp ikinci kez paylaşılmasın
         self.runner.changed.emit()
         page.say(f"Planlandı: {when_text(plan.when, self.now())}, {plan.account_name}")
         if not same:
             page._note("Gönderi planlandı. Sonradan yaptığın değişiklik plana girmedi, burada duruyor.")
         self.runner.tick()
+
+    def _flush_draft(self) -> None:
+        draft = getattr(self.window_, "_addons", {}).get("otomatik_taslak")
+        if draft is not None:
+            draft.flush()
 
     # --- düzenleme ---
     def edit(self, plan_id: str) -> None:
@@ -170,9 +184,7 @@ class Planner(QObject):
         account = self._select_account(plan)
         w.load_post([self._original(plan, i, copy) for i, copy in enumerate(self.store.paths(plan))],
                     plan.caption)
-        draft = getattr(w, "_addons", {}).get("otomatik_taslak")
-        if draft is not None:
-            draft.flush()
+        self._flush_draft()
         self._start_at = plan.when
         self.runner.changed.emit()
         if self.dialog is not None:

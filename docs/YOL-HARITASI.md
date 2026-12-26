@@ -25,6 +25,13 @@ Son güncelleme: 2026-12-25
 - Son başarılı derleme: https://github.com/ragipseckintopac/Claude/actions/runs/51851176601 (Artifacts kısmında).
 - Ticari plan ve sıradaki aşamalar: `docs/TICARI-PLAN.md`.
 
+Planla'da ertelenen küçükler (hiçbiri iki kez paylaşıma yol açmaz):
+
+- Ham fotoğraflı plan düzenlenip stüdyoda yeniden hazırlanırsa, program kapanıp açıldıktan sonra o görselin
+  yazısı ve kırpması değiştirilemez; hazır görselin kendisi durur (`PlanStore.clean` stüdyo kaynaklarına bakmıyor).
+- Mac'te pencere gizliyken Dock simgesine tıklamak pencereyi açmaz; üst çubuktaki simge açar (denenmedi).
+- Plan paylaşılırken işletim sistemi kapanırsa günlüğe zararsız bir hata düşer; plan açılışta "Belirsiz" olur.
+
 Gerçek Windows'ta kullanıcının deneyeceği (burada denenemez): saatin yanındaki simge ve bildirimler, pencere
 kapatılınca küçülme, bekleyen plan varken Windows'u kapatma, programı ikinci kez açma, uykudan uyanma.
 

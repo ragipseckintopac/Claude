@@ -258,3 +258,18 @@ def test_button_texts(qtbot):
     d = mod.PlanDialog("@a", lambda w: 0, None, lambda: NOW, button="Kaydet")
     qtbot.addWidget(d)
     assert d.plan_button.text() == "Kaydet"
+
+
+@pytest.mark.parametrize("button", ["Saati değiştir", "Sil"])
+def test_sent_while_question_was_open(store, dialog, images, monkeypatch, button):
+    plan = add(store, images)
+    dialog.refresh()
+
+    def meanwhile(*a, **k):
+        store.claim(plan.id)
+        store.finish(plan.id, UNSURE, "belli değil")
+        return NOW + timedelta(days=1)
+    monkeypatch.setattr(mod, "ask_time", meanwhile)
+    monkeypatch.setattr(mod, "confirm_delete", meanwhile)
+    click(dialog, button)
+    assert store.get(plan.id).state == UNSURE and not dialog.message.isHidden()

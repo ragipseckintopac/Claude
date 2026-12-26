@@ -248,9 +248,11 @@ def test_second_copy_does_not_run_plans(win, client, images, qtbot, clock, monke
     planner.runner.tick()
     qtbot.wait(50)
     assert not planner.runner.enabled and client.posted is None
-    assert win.studio_page.plan_button.isHidden()
+    page = win.studio_page
+    assert page.plan_button.isHidden() and page.plans_button.text() == "Planlar çalışmıyor"
+    assert "yeniden aç" in page.notice.text()
     win.studio_page.plans_button.click()
-    assert "zaten açık" in win.studio_page.status.text() and planner.dialog is None
+    assert "yeniden aç" in win.studio_page.notice.text() and planner.dialog is None
     planner.close()
 
 
@@ -306,3 +308,40 @@ def test_buttons_stand_in_the_studio(planner, win, qtbot):
     order = [b.mapTo(page, b.rect().topLeft()).x()
              for b in (page.history_button, page.plans_button, page.classic_button)]
     assert order == sorted(order) and len(set(order)) == 3
+
+
+def test_edit_question_open_while_sent(planner, win, images, qtbot, monkeypatch):
+    plan_post(planner, win, images, qtbot, monkeypatch)
+    plan = planner.store.list()[0]
+    win.load_post(images(1), "başka")
+
+    def meanwhile(parent):
+        planner.store.claim(plan.id)
+        planner.store.finish(plan.id, UNSURE)
+        return True
+    monkeypatch.setattr(mod, "confirm_replace", meanwhile)
+    planner.edit(plan.id)
+    assert planner.store.get(plan.id).state == UNSURE and win.caption_edit.toPlainText() == "başka"
+
+
+def test_draft_is_cleared_at_once(planner, win, images, qtbot, monkeypatch):
+    win.load_post(images(1), "Merhaba")
+    win._addons["otomatik_taslak"].flush()
+    assert DraftStore().load()
+    pick(monkeypatch, EIGHT)
+    win.studio_page.plan()
+    qtbot.waitUntil(lambda: not win.studio_page.rendering)
+    assert DraftStore().load() is None
+
+
+def test_account_without_username_has_no_false_link(win, client, images, qtbot, monkeypatch):
+    from instapaylas.addons import profile_manage
+    monkeypatch.setattr(profile_manage, "ask_names", lambda *a, **k: None)  # açılıştaki ad sorusu
+    planner = start(win, client, account=False)
+    m = win.profile_manager
+    m.save_key(m.store.add("Moda Evi", "", "333", migrated=True).id, "KEY")
+    m.apply()
+    win.client_factory = lambda cfg: client
+    plan_post(planner, win, images, qtbot, monkeypatch)
+    assert planner.store.list()[0].account_name == "Moda Evi"
+    planner.close()

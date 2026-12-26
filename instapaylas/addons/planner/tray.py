@@ -18,8 +18,8 @@ TITLES = {MISSED: "Saati kaçtı", FAILED: "Paylaşılamadı", UNSURE: "Instagra
 def ask_quit(parent, count: int) -> bool:
     box = QMessageBox(parent)
     box.setWindowTitle("Çıkış")
-    box.setText(f"{count} planın var. Programı kapatırsan saatinde paylaşılmaz.\n\n"
-                "Bir sonraki açılışta sana sorulur.")
+    box.setText(f"{count} planın var. Program kapalıyken paylaşılmaz.\n\n"
+                "Saatinden önce yeniden açarsan paylaşılır. Saati kaçarsa sana sorulur.")
     yes = box.addButton("Yine de kapat", QMessageBox.DestructiveRole)
     no = box.addButton("Vazgeç", QMessageBox.RejectRole)
     box.setDefaultButton(no)
@@ -171,6 +171,12 @@ class TrayController(QObject):
                     event.ignore()
                     self._refuse()
                     return True
+                if self.window_._busy:
+                    return False  # elle paylaşım: ana pencere eskisi gibi reddeder ve sebebini söyler
+                page = getattr(self.window_, "studio_page", None)
+                if page is not None and not page.may_close():
+                    event.ignore()
+                    return True
                 count = self.waiting()
                 if count and not self._quitting:
                     if self.available:
@@ -181,7 +187,8 @@ class TrayController(QObject):
                         event.ignore()
                         return True
             self._leaving = True  # sonraki süzgeçler ya da pencere yine de reddedebilir
-        elif event.type() == QEvent.Hide and self._leaving:
+        elif event.type() == QEvent.Hide and self._leaving and not event.spontaneous():
+            # Küçültme de Hide gönderir ama "spontaneous" olarak; o kapanış değildir.
             self._leaving = False
             self._teardown()
         return False

@@ -96,8 +96,10 @@ class PlanStore:
         return [plan if p.id == plan.id else p for p in self._items]
 
     def _need(self, id: str) -> Plan:
+        """Değiştirilebilir plan. Belirsiz plan da değiştirilemez: pencere açıkken gönderilmiş
+        olabilir; önce kullanıcı Instagram'da olup olmadığını söyler."""
         plan = self.get(id)
-        if plan is None or plan.state == SENDING:
+        if plan is None or plan.state in (SENDING, UNSURE):
             raise PlanBusy(id)
         return plan
 
@@ -150,10 +152,7 @@ class PlanStore:
     def claim(self, id: str) -> Plan:
         """Paylaşmadan hemen önce çağrılır. Diske yazılamazsa hata verir ve paylaşılmaz."""
         with self._lock:
-            plan = self._need(id)
-            if plan.state == UNSURE:
-                raise PlanBusy(id)
-            plan = replace(plan, state=SENDING, error="")
+            plan = replace(self._need(id), state=SENDING, error="")
             self._save(self._with(plan))
             return plan
 

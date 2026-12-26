@@ -101,16 +101,20 @@ def test_sending_plan_cannot_change(images):
             change()
 
 
-def test_unsure_plan_cannot_be_claimed_until_rescheduled(images):
+def test_unsure_plan_needs_the_users_answer(images):
+    """Paylaşılmış olabilir: kullanıcı söylemeden yeniden planlanamaz, düzenlenemez, silinemez."""
     store = PlanStore()
     plan = add(store, images)
     store.claim(plan.id)
     store.finish(plan.id, UNSURE, "belli değil")
-    with pytest.raises(PlanBusy):
-        store.claim(plan.id)
+    for change in (lambda: store.claim(plan.id), lambda: store.reschedule(plan.id, EIGHT),
+                   lambda: store.remove(plan.id), lambda: store.remove(plan.id, keep_files=True)):
+        with pytest.raises(PlanBusy):
+            change()
+    assert store.get(plan.id).state == UNSURE and store.get(plan.id).error == "belli değil"
+    store.finish(plan.id, FAILED)
     new = store.reschedule(plan.id, EIGHT + timedelta(days=1))
-    assert (new.state, new.error) == (WAITING, "")
-    assert store.claim(plan.id).state == SENDING
+    assert (new.state, new.error) == (WAITING, "") and store.claim(plan.id).state == SENDING
 
 
 def test_finish_keeps_result_in_memory_when_disk_full(images, monkeypatch):

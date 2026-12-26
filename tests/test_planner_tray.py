@@ -203,3 +203,50 @@ def test_tooltip_counts_plans(ctl, images):
     add(ctl, images)
     ctl.runner.changed.emit()
     assert "1 plan" in ctl.tray.tip
+
+
+def test_minimise_after_refused_close_keeps_plans_running(ctl, win, qtbot):
+    class Refuse(QObject):
+        def eventFilter(self, o, e):
+            if e.type() == QEvent.Close:
+                e.ignore()
+                return True
+            return False
+    refuse = Refuse(win)
+    win.removeEventFilter(ctl)
+    win.installEventFilter(refuse)
+    win.installEventFilter(ctl)
+    ctl.runner.start()
+    assert win.close() is False
+    win.showMinimized()
+    # Windows küçültürken pencereye kendiliğinden (spontaneous) bir Hide olayı gönderir.
+    hide = type("Hide", (), {"type": lambda s: QEvent.Hide, "spontaneous": lambda s: True})()
+    ctl.eventFilter(win, hide)
+    qtbot.wait(20)
+    assert ctl.tray.visible and not ctl.runner._stopped
+
+
+@pytest.mark.parametrize("plans", [0, 1])
+def test_close_during_manual_share_is_refused_as_before(ctl, win, images, plans):
+    if plans:
+        add(ctl, images)
+    win._set_busy(True)
+    assert win.close() is False and win.isVisible()
+    assert "Paylaşım sürüyor" in win.status_label.text() and not ctl._leaving
+    win._set_busy(False)
+
+
+def test_close_while_studio_prepares_a_share_is_refused(ctl, win, images):
+    class Page:
+        def may_close(self):
+            return False
+    win.studio_page = Page()
+    add(ctl, images)
+    assert win.close() is False and win.isVisible()
+
+
+def test_quit_question_tells_when_it_will_be_shared(win, monkeypatch):
+    texts = []
+    monkeypatch.setattr(mod.QMessageBox, "exec", lambda self: texts.append(self.text()))
+    mod.ask_quit(win, 2)
+    assert "2 planın var" in texts[0] and "Saatinden önce yeniden açarsan" in texts[0]

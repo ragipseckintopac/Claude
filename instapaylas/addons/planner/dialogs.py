@@ -23,7 +23,7 @@ STATE_TEXT = {WAITING: "Bekliyor", SENDING: "Paylaşılıyor…", MISSED: "Saati
               FAILED: "Paylaşılamadı", UNSURE: "Paylaşılmış olabilir"}
 PAST = "Bu saat geçti. İleri bir saat seç."
 NOT_SAVED = "Değişiklik kaydedilemedi. Disk dolu olabilir."
-CHANGED = "Bu gönderi şu anda paylaşılıyor ya da listeden çıktı."
+CHANGED = "Bu gönderi şu anda paylaşılıyor ya da durumu değişti; değişiklik yapılmadı."
 
 
 def when_text(when: datetime, now: datetime) -> str:
@@ -419,12 +419,16 @@ class PlansDialog(QDialog):
                                       else "https://www.instagram.com/"))
 
     def was_shared(self, plan: Plan) -> None:
-        self._try(lambda: self.store.remove(plan.id))
+        self._answer(plan, lambda: self.store.complete(plan.id))
 
     def was_not_shared(self, plan: Plan) -> None:
-        def change():
+        self._answer(plan, lambda: self.store.finish(
+            plan.id, FAILED, "Instagram'da olmadığını sen kontrol ettin."))
+
+    def _answer(self, plan: Plan, change) -> None:
+        def checked():
             current = self.store.get(plan.id)
             if current is None or current.state != UNSURE:
                 raise PlanBusy(plan.id)
-            self.store.finish(plan.id, FAILED, "Instagram'da olmadığını sen kontrol ettin.")
-        self._try(change)
+            change()
+        self._try(checked)
