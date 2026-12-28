@@ -193,6 +193,17 @@ def place(img: Image.Image, mask: Image.Image, background: Image.Image, size: tu
     return Image.composite(layer, out, alpha)
 
 
+def cut_out(img: Image.Image, mask: Image.Image) -> Image.Image:
+    """Ürünü saydam zeminde, kendi sınırına kırpılmış verir. Kenarda kesilmiş ürün havada kalacağı için verilmez."""
+    left, top, right, bottom = check_mask(mask)
+    ex, ey = max(2, img.width // 200), max(2, img.height // 200)
+    if left <= ex or top <= ey or right >= img.width - ex or bottom >= img.height - ey:
+        raise AiError("Ürünün bir kısmı fotoğrafın dışında kalmış.")
+    out = _spread_color(img.convert("RGB"), mask).convert("RGBA")
+    out.putalpha(mask.filter(ImageFilter.MinFilter(3)))
+    return out.crop((left, top, right, bottom))
+
+
 def studio_background(scene: Scene, size: tuple[int, int]) -> Image.Image:
     """Yumuşak ışıklı duvar ve zemin."""
     w, h = size

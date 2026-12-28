@@ -6,6 +6,7 @@ bakılarak seçilir.
 from __future__ import annotations
 
 import unicodedata
+from dataclasses import replace
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
@@ -212,8 +213,11 @@ class Canvas:
         if brand.logo is None:
             return self.text(brand.name, box, brand.font, "display", [brand.dark, brand.light], box.height(),
                              min_px=16, align=align, lines=2, name="logo")
-        with Image.open(brand.logo) as opened:
-            img = opened.convert("RGBA")
+        try:
+            img = brand.logo if isinstance(brand.logo, Image.Image) else Image.open(brand.logo)
+            img = img.convert("RGBA")
+        except (OSError, ValueError, SyntaxError):  # dosya silinmiş ya da bozulmuş: mağaza adı yazılır
+            return self.logo(replace(brand, logo=None), box, align)
         pixels = np.asarray(img.resize((32, 32))).reshape(-1, 4)
         solid = pixels[pixels[:, 3] > 128][:, :3]
         own_ground = len(solid) > 0.97 * len(pixels)  # kendi zemini olan kare logo

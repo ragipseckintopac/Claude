@@ -27,7 +27,7 @@ class Brand:
     accent: str = "#c9503c"
     font: str = "zarif"
     line: str = ""
-    logo: Path | None = None
+    logo: Path | Image.Image | None = None  # görsel: marka penceresinde, daha kaydedilmemişken
 
 
 # --- renk ---
