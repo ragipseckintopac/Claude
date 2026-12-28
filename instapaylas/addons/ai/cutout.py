@@ -144,12 +144,18 @@ def _spread_color(img: Image.Image, mask: Image.Image) -> Image.Image:
     return Image.fromarray(np.where(inside, source, guess).round().astype(np.uint8), "RGB")
 
 
-def place(img: Image.Image, mask: Image.Image, background: Image.Image, size: tuple[int, int]) -> Image.Image:
+def check_mask(mask: Image.Image) -> tuple[int, int, int, int]:
+    """Ürünün çerçevesi; ürün bulunamadıysa AiError."""
     area = np.asarray(mask, dtype=np.float32).mean() / 255
     box = mask.point(lambda v: 255 if v > 40 else 0).getbbox()
     if box is None or not MIN_AREA <= area <= MAX_AREA:
         raise AiError("Ürün fotoğraftan ayrılamadı. Ürünü düz bir fonda, tamamı görünecek şekilde çekip "
                       "yeniden dene.")
+    return box
+
+
+def place(img: Image.Image, mask: Image.Image, background: Image.Image, size: tuple[int, int]) -> Image.Image:
+    box = check_mask(mask)
     w, h = size
     background = ImageOps.fit(background.convert("RGB"), size, Image.Resampling.LANCZOS)
     img = _spread_color(img.convert("RGB"), mask)
