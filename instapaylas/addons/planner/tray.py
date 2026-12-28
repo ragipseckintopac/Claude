@@ -101,6 +101,11 @@ class TrayController(QObject):
     def waiting(self) -> int:
         return sum(p.state == WAITING for p in self.store.list()) if self.runner.enabled else 0
 
+    @property
+    def quiet_close(self) -> bool:
+        """Bu kapanışta soru sorulmaz: ya bilgisayar kapanıyor ya da pencere yalnızca gizlenecek."""
+        return self._session or bool(self.available and not self._quitting and self.waiting())
+
     def _update_tip(self) -> None:
         if self.tray is not None:
             count = self.waiting()

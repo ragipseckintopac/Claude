@@ -268,10 +268,14 @@ class ToolBar(QFrame):
         self.rotate_button.clicked.connect(self._rotate)
         self.undo_button = self._button("Geri al")
         self.undo_button.clicked.connect(session.undo)
+        self.ai_button = self._button("Yapay zekâ")
+        self.ai_button.setToolTip("Ürünü yeni bir sahneye taşı")
+        self.ai_button.setEnabled(False)
+        self.ai_button.hide()  # yapay zekâ eklentisi kurulunca görünür
         row = QHBoxLayout(self)
         row.setContentsMargins(5, 5, 5, 5)
         row.setSpacing(3)
-        for b in (self.crop_button, self.text_button, self.rotate_button, self.undo_button):
+        for b in (self.ai_button, self.crop_button, self.text_button, self.rotate_button, self.undo_button):
             row.addWidget(b)
         session.changed.connect(self._sync)
         self._sync()

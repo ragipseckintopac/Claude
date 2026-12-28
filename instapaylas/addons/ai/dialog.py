@@ -106,6 +106,7 @@ class AiDialog(QDialog):
         self.index = -1
         self.stage = ""  # "", "indir", "hazırla", "kaydet"
         self.closed = self._photo_ok = False
+        self.paying = False  # süren istek ücretli
         self._task: Task | None = None
         self.setWindowTitle("Yapay zekâ ile hazırla")
         self.setMinimumWidth(720)
@@ -355,6 +356,7 @@ class AiDialog(QDialog):
 
     def _make(self) -> None:
         request, maker = self._request(), self.maker
+        self.paying = request.provider != FREE
         self._run("hazırla", lambda: maker.make(request), self._made)
 
     def _made(self, made, error) -> None:

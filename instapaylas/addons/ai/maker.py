@@ -144,11 +144,13 @@ class AiMaker:
         except OSError:
             pass
 
-    def clean(self) -> None:
-        """Açılışta: yarıda kalan sonuçları kurtarır, artık kullanılmayan kaynakları siler."""
+    def clean(self) -> int:
+        """Açılışta: yarıda kalan sonuçları kurtarır (sayısını döndürür), kullanılmayan kaynakları siler."""
+        saved = 0
         for raw in sorted(self.root.glob(f"*{FRESH}")):
             try:
                 self.keep(raw)
+                saved += 1
             except AiError:
                 log.warning("Yarıda kalan sonuç kurtarılamadı: %s", raw.name)
         used = set()
@@ -156,7 +158,8 @@ class AiMaker:
             for note in self.store.root.glob("*.json"):
                 used.add(Path(json.loads(note.read_text(encoding="utf-8"))["source"]))
         except (OSError, ValueError, KeyError, TypeError):
-            return  # hangisi kullanılıyor belli değil: hiçbiri silinmez
+            return saved  # hangisi kullanılıyor belli değil: hiçbiri silinmez
         for path in self.root.glob("*.jpg"):
             if path not in used and not path.name.endswith(FRESH):
                 self.discard(path)
+        return saved

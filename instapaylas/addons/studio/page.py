@@ -134,6 +134,7 @@ class StudioPage(QWidget):
         self._pool = QThreadPool(self)
         self._pool.setMaxThreadCount(1)
         self._job: _Job | None = None
+        self.close_guards: list = []  # eklentilerin kapanış soruları: False dönen kapanışı durdurur
         self._after = ""  # görsel eklenince ne yapılacak: "paylaş" | "planla"
         self._approved = None  # "Ekle ve paylaş" denildiği andaki gönderi
         self._shared_from_here = False
@@ -655,6 +656,7 @@ QSlider::sub-page:horizontal:disabled, QSlider::handle:horizontal:disabled {{ ba
         self.share_button.setText("Hazırlanıyor…" if self.rendering else
                                   "Paylaşılıyor…" if w._busy else "Paylaş")
         self.save_button.setEnabled(s.photo is not None and idle)
+        self.tools.ai_button.setEnabled(s.photo is not None and idle)
         self.captions_button.setEnabled(not w._busy)
         self.settings_button.setEnabled(not w._busy)
         self.account_button.setEnabled(idle)
@@ -1028,7 +1030,7 @@ QSlider::sub-page:horizontal:disabled, QSlider::handle:horizontal:disabled {{ ba
                      + ("paylaşılacak" if self._after == "paylaş" else "planlanacak")
                      + ". Bitince pencereyi kapatabilirsin.")
             return False
-        return True
+        return all(guard() for guard in self.close_guards)
 
     def shutdown(self) -> None:
         self._after = ""  # pencere kapandıktan sonra hiçbir şey paylaşılmaz
