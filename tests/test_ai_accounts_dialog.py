@@ -189,3 +189,25 @@ def test_explains_subscriptions_and_steps(dialog):
         dialog.choose(firm)
         assert mod.KEY_PAGES[firm] in dialog.steps_label.text().replace("&amp;", "&")
         assert "3." in dialog.steps_label.text()
+
+
+@pytest.mark.parametrize("firm", ["google", "openai", "openrouter", "cloudflare"])
+@pytest.mark.parametrize("key", ["sk-ant-api03-x", "WINDSOR", "sk-0123456789"])
+def test_firm_chosen_first_then_wrong_key(dialog, seen, firm, key):
+    """Asıl yol bu: anahtar sayfasının bağlantısı firma seçilince çıkar."""
+    dialog.accounts.foreign_keys = lambda: {"WINDSOR"}
+    dialog.choose(firm)
+    dialog.id_edit.setText(ID)
+    dialog.key_edit.setText(key)
+    dialog.save_button.click()
+    assert seen == [] and not dialog.testing and dialog.message_label.text()
+
+
+def test_choosing_firm_after_paste_confirms_ambiguous_key(dialog, qtbot, seen):
+    dialog.choose("openai")
+    dialog.key_edit.setText("sk-0123456789")
+    assert dialog.firm_combo.currentData() is None and "yukarıdan seç" in text(dialog)
+    dialog.choose("openai")
+    dialog.save_button.click()
+    wait(qtbot, dialog)
+    assert [c[0] for c in seen] == ["openai"]

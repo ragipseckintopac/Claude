@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import logging
+import math
 import os
 from pathlib import Path
 from typing import Callable
@@ -23,6 +24,7 @@ MODEL_SIZE = 178648008
 
 SIDE = 1024
 MIN_AREA, MAX_AREA = .01, .97
+SURE = .5  # model MIN_AREA kadar yerde bundan emin değilse fotoğrafta ürün yoktur
 FILL = .86  # ürün, görselin en çok bu kadarını kaplar
 
 
@@ -116,7 +118,8 @@ class CutModel:
             raise AiError("Ürün kesilemedi; bellek yetmemiş olabilir. Açık programları kapatıp "
                           "yeniden dene.") from None
         low, high = float(out.min()), float(out.max())
-        out = (out - low) / (high - low) if high - low > 1e-6 else np.zeros_like(out)
+        found = high - low > 1e-6 and (out >= SURE).mean() >= MIN_AREA
+        out = (out - low) / (high - low) if found else np.zeros_like(out)
         mask = Image.fromarray((out * 255).round().astype(np.uint8), "L")
         return mask.resize(img.size, Image.Resampling.BILINEAR)
 
@@ -139,9 +142,11 @@ def _spread_color(img: Image.Image, mask: Image.Image) -> Image.Image:
     held = Image.composite(img, Image.new("RGB", img.size), solid)
     spread = np.asarray(held.filter(ImageFilter.GaussianBlur(radius)), dtype=np.float32)
     source = np.asarray(img, dtype=np.float32)
-    guess = np.where(weight > 2, np.clip(spread * 255 / np.maximum(weight, 1), 0, 255), source)
-    inside = np.asarray(solid)[..., None] > 0
-    return Image.fromarray(np.where(inside, source, guess).round().astype(np.uint8), "RGB")
+    guess = np.clip(spread * 255 / np.maximum(weight, 1), 0, 255)
+    # Yalnızca dış kenar değişir: kumaşın içindeki emin olunmayan noktalar ve ölçülemeyecek kadar uzak yerler kalır.
+    outside = mask.point(lambda v: 255 if v < 128 else 0).filter(ImageFilter.GaussianBlur(radius))
+    edge = (np.asarray(outside)[..., None] > 2) & (np.asarray(solid)[..., None] == 0) & (weight >= 16)
+    return Image.fromarray(np.where(edge, guess, source).round().astype(np.uint8), "RGB")
 
 
 def check_mask(mask: Image.Image) -> tuple[int, int, int, int]:
@@ -166,12 +171,14 @@ def place(img: Image.Image, mask: Image.Image, background: Image.Image, size: tu
     left, top = box[0] <= ex, box[1] <= ey
     right, bottom = box[2] >= img.width - ex, box[3] >= img.height - ey
     bw, bh = box[2] - box[0], box[3] - box[1]
-    room_w = w if left and right else w * FILL
-    room_h = h * (1 if top and bottom else .93 if top or bottom else FILL)
-    k = min(room_w / bw, room_h / bh)
-    new = max(1, round(bw * k)), max(1, round(bh * k))
+    k = min(w * FILL / bw, h * (.93 if top or bottom else FILL) / bh)
+    if (left and right) or (top and bottom):  # iki kenarı da kesik: o yönde boydan boya durur, fazlası taşar
+        k = max(w / bw if left and right else 0, h / bh if top and bottom else 0)
+    new = max(1, math.ceil(bw * k)), max(1, math.ceil(bh * k))
     x = 0 if left and not right else w - new[0] if right and not left else (w - new[0]) // 2
     y = h - new[1] if bottom else 0 if top else (h - new[1]) // 2
+    if new[1] > h * .96:  # taşan kısım alttan gider, baş kesilmez
+        y = 0 if top else round(h * .04)
     cut = img.crop(box).resize(new, Image.Resampling.LANCZOS)
     alpha = Image.new("L", size, 0)
     alpha.paste(mask.crop(box).resize(new, Image.Resampling.LANCZOS), (x, y))

@@ -79,7 +79,7 @@ def test_delete_removes_key_and_entry(vault):
 
 def test_corrupt_file_is_backed_up():
     data_dir().mkdir(parents=True, exist_ok=True)
-    (data_dir() / "ai.json").write_text("{bozuk")
+    (data_dir() / "ai.json").write_text("{bozuk", encoding="utf-8")
     assert AiAccounts().list() == []
     assert list(data_dir().glob("ai.json.bozuk-*"))
 
@@ -98,3 +98,17 @@ def test_vault_unreadable_is_told_without_raw_text(vault):
     with pytest.raises(AiError) as e:
         a.key("google")
     assert "GIZLI" not in str(e.value)
+
+
+@pytest.mark.parametrize("firm,key,ok", [
+    ("google", "AIzaX", True), ("google", "sk-ant-1", False), ("google", "9f8e7d", False),
+    ("openai", "sk-0123", True), ("openai", "sk-ant-1", False), ("openai", "sk-or-1", False),
+    ("openai", "9f8e7d", False), ("openrouter", "sk-or-1", True), ("openrouter", "sk-1", False),
+    ("cloudflare", "9f8e7d", True), ("cloudflare", "sk-ant-1", False), ("cloudflare", "AIzaX", False),
+    ("cloudflare", "WINDSOR", False),
+])
+def test_refuse_key_that_belongs_elsewhere(firm, key, ok):
+    a = AiAccounts()
+    a.foreign_keys = lambda: {"WINDSOR"}
+    text = a.refuse(firm, key)
+    assert (text == "") is ok and key not in text

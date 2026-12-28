@@ -188,6 +188,8 @@ def test_good_model_that_cannot_open_is_kept(tmp_path, small_model, monkeypatch)
 
 def test_mask_has_photo_size_and_full_range(tmp_path, small_model, monkeypatch):
     class Fake:
+        top = .9
+
         def get_inputs(self):
             return [type("I", (), {"name": "x"})]
 
@@ -195,7 +197,7 @@ def test_mask_has_photo_size_and_full_range(tmp_path, small_model, monkeypatch):
             x = feed["x"]
             assert x.shape == (1, 3, 1024, 1024) and x.dtype == np.float32
             assert x.min() >= -.5 and x.max() <= .5
-            return [x[:, :1] * .5]
+            return [(x[:, :1] + .5) * self.top]
     m = ready_model(tmp_path, small_model)
     monkeypatch.setattr(cutout, "_session", lambda path: Fake())
     img = Image.new("RGB", (300, 500), "black")
@@ -203,3 +205,61 @@ def test_mask_has_photo_size_and_full_range(tmp_path, small_model, monkeypatch):
     out = m.mask(img)
     assert out.mode == "L" and out.size == (300, 500)
     assert out.getpixel((150, 250)) == 255 and out.getpixel((5, 5)) == 0
+    Fake.top = .02  # model "burada ürün yok" diyor
+    with pytest.raises(AiError, match="Ürün fotoğraftan ayrılamadı"):
+        cutout.check_mask(m.mask(img))
+
+
+@pytest.mark.parametrize("ratio", list(RATIOS))
+def test_subject_cut_on_both_sides_has_no_floating_edges(ratio):
+    img, mask = product((900, 1200), (0, 150, 899, 1199))
+    size = RATIOS[ratio]
+    out = place(img, mask, Image.new("RGB", size, (200, 180, 160)), size)
+    x0, y0, x1, y1 = drawn_box(out, (20, 20, 60))
+    assert x0 <= 2 and x1 >= size[0] - 3 and y1 >= size[1] - 3
+    assert y0 >= size[1] * .03  # baş kesilmez, taşan kısım alttan gider
+
+
+@pytest.mark.parametrize("ratio", list(RATIOS))
+def test_subject_cut_at_top_and_bottom_has_no_floating_edges(ratio):
+    img, mask = product((900, 1200), (150, 0, 750, 1199))
+    size = RATIOS[ratio]
+    out = place(img, mask, Image.new("RGB", size, (200, 180, 160)), size)
+    _, y0, _, y1 = drawn_box(out, (20, 20, 60))
+    assert y0 <= 2 and y1 >= size[1] - 3
+
+
+def test_unsure_spots_inside_product_keep_fabric_color():
+    """Modelin kumaşın içinde tam emin olmadığı yerler eski rengini korur; benek ya da çizgi çıkmaz."""
+    fabric = Image.new("RGB", (400, 500), (28, 28, 48))
+    mask = Image.new("L", (400, 500), 0)
+    d = ImageDraw.Draw(mask)
+    d.rectangle((50, 50, 349, 449), fill=255)
+    d.rectangle((150, 150, 250, 350), fill=235)
+    out = cutout._spread_color(fabric, mask)
+    inner = np.asarray(out.crop((60, 60, 340, 440))).astype(int)
+    assert abs(inner - (28, 28, 48)).max() <= 1
+
+
+def test_subject_cut_everywhere_keeps_the_top():
+    """Dört yandan kesik fotoğraf kareye sığmazsa fazlası alttan gider; baş kesilmez."""
+    img = Image.new("RGB", (600, 1200), (20, 20, 60))
+    ImageDraw.Draw(img).rectangle((0, 0, 599, 120), fill=(250, 0, 0))
+    out = place(img, Image.new("L", (600, 1200), 240), Image.new("RGB", (1080, 1080), "white"), (1080, 1080))
+    r, g, _ = out.getpixel((540, 30))
+    assert r > 200 and g < 60
+
+
+def test_mask_without_confident_area_is_empty(monkeypatch):
+    class Vague:
+        def get_inputs(self):
+            return [type("I", (), {"name": "x"})()]
+
+        def run(self, _, feed):
+            out = np.zeros((1, 1, cutout.SIDE, cutout.SIDE), dtype=np.float32)
+            out[..., 300:700, 300:700] = .4
+            out[..., :20, :20] = .9
+            return [out]
+    monkeypatch.setattr(cutout, "_session", lambda path: Vague())
+    with pytest.raises(AiError, match="Ürün fotoğraftan ayrılamadı"):
+        cutout.check_mask(CutModel().mask(Image.new("RGB", (300, 400))))

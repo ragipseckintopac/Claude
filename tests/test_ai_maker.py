@@ -140,7 +140,7 @@ def test_disk_full_after_paid_result_is_told(maker, photo, calls, monkeypatch):
 
 def test_folder_checked_before_paying(maker, photo, calls):
     maker.accounts.save("google", "AIzaX")
-    (data_dir() / "ai").write_text("klasör değil")
+    (data_dir() / "ai").write_text("klasör değil", encoding="utf-8")
     with pytest.raises(AiError):
         maker.make(req(photo, "butik", "google"))
     assert calls == []
@@ -148,7 +148,7 @@ def test_folder_checked_before_paying(maker, photo, calls):
 
 def test_unreadable_photo(maker, tmp_path, calls):
     bad = tmp_path / "b.jpg"
-    bad.write_text("x")
+    bad.write_text("x", encoding="utf-8")
     with pytest.raises(AiError, match="açılamadı"):
         maker.make(req(bad))
 
@@ -195,10 +195,10 @@ def test_clean_keeps_used_and_everything_if_unreadable(maker, photo):
     source = maker.store.info(used)[0]
     maker.store.delete(unused)
     note = used.with_suffix(".json")
-    text = note.read_text()
-    note.write_text("{bozuk")
+    text = note.read_text(encoding="utf-8")
+    note.write_text("{bozuk", encoding="utf-8")
     maker.clean()
-    assert len(raws()) == 2 and note.read_text() == "{bozuk"
+    assert len(raws()) == 2 and note.read_text(encoding="utf-8") == "{bozuk"
     note.write_text(text)
     maker.clean()
     assert raws() == [source.name]
@@ -212,3 +212,28 @@ def test_needs(maker):
     assert maker.needs(BY_KEY["sokak"], "google") != ""
     maker.accounts.save("google", "AIzaX")
     assert maker.needs(BY_KEY["krem"], "google") == ""
+
+
+def test_exit_while_keeping_never_loses_result(maker, photo, monkeypatch):
+    raw = maker.make(req(photo)).raw
+
+    class Exit(BaseException):
+        pass
+
+    def die(*a):
+        raise Exit
+    with monkeypatch.context() as m, pytest.raises(Exit):
+        m.setattr(maker.store, "add", die)
+        maker.keep(raw)
+    fresh = AiMaker(AiAccounts(), StudioStore(), cut=FakeCut())
+    assert fresh.clean() == 1 and len(fresh.store.list()) == 1
+
+
+def test_exit_after_store_but_before_rename_makes_no_copy(maker, photo):
+    raw = maker.make(req(photo)).raw
+    kept = maker.keep(raw)
+    source = maker.store.info(kept)[0]
+    source.replace(raw)
+    fresh = AiMaker(AiAccounts(), StudioStore(), cut=FakeCut())
+    assert fresh.clean() == 0
+    assert fresh.store.list() == [kept] and source.is_file() and not raw.exists()

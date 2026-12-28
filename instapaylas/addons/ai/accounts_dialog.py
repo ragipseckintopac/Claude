@@ -83,7 +83,7 @@ class AccountsDialog(QDialog):
     def __init__(self, accounts: AiAccounts, session, parent=None, firm: str | None = None) -> None:
         super().__init__(parent)
         self.accounts, self._session = accounts, session
-        self.testing = self._detected = False
+        self.testing = False
         self._task = self._list_task = None
         self._pending: tuple | None = None
         self.rows: dict[str, _Row] = {}
@@ -227,13 +227,10 @@ class AccountsDialog(QDialog):
 
     def _key_changed(self, *_) -> None:
         firm = detect(self.key_edit.text())
-        before = self.firm_combo.currentData()
         if firm:
-            self._detected = True
             self.choose(firm)
-        elif self._detected and before != "cloudflare":
-            self._detected = False
-            self.choose(None)  # önceki anahtarın firması yenisine sayılmaz
+        elif clean(self.key_edit.text()) and self.firm_combo.currentData() != "cloudflare":
+            self.choose(None)  # firma, tanınmayan anahtar görüldükten sonra bilerek seçilir
         self._edited()
 
     def _edited(self, *_) -> None:
@@ -260,7 +257,6 @@ class AccountsDialog(QDialog):
 
     def _test(self, *_) -> None:
         key, firm = clean(self.key_edit.text()), self.firm_combo.currentData()
-        known = detect(key)
         if self.testing:
             return
         if not key:
@@ -269,8 +265,9 @@ class AccountsDialog(QDialog):
         if firm is None:
             self._say("Anahtarın hangi firmadan olduğunu listeden seç.")
             return
-        if known and known != firm:
-            self._say(f"Bu bir {NAMES[known]} anahtarı; {NAMES[firm]} olarak kaydedilemez.")
+        refusal = self.accounts.refuse(firm, key)
+        if refusal:
+            self._say(refusal)
             return
         settings = {"account_id": clean(self.id_edit.text()).lower()} if firm == "cloudflare" else {}
         self._edited()

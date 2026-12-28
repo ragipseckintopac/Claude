@@ -304,6 +304,7 @@ class AiDialog(QDialog):
             self.make_button.style().unpolish(self.make_button)
             self.make_button.style().polish(self.make_button)
         self.use_button.setVisible(bool(self.results))
+        self._sync_arrows()
         self.progress.setVisible(self.busy)
 
     def show_error(self, text: str) -> None:
@@ -390,15 +391,21 @@ class AiDialog(QDialog):
         self.count_label.setText(f"{index + 1} / {len(self.results)}")
         for w in (self.previous_button, self.count_label, self.next_button):
             w.setVisible(many)
-        self.previous_button.setEnabled(index > 0)
-        self.next_button.setEnabled(index < len(self.results) - 1)
+        self._sync_arrows()
         self.result_row.show()
 
+    def _sync_arrows(self) -> None:
+        saving = self.stage == "kaydet"
+        self.previous_button.setEnabled(not saving and self.index > 0)
+        self.next_button.setEnabled(not saving and self.index < len(self.results) - 1)
+
     def _previous(self, *_) -> None:
-        self._show(self.index - 1)
+        if self.previous_button.isEnabled():
+            self._show(self.index - 1)
 
     def _next(self, *_) -> None:
-        self._show(self.index + 1)
+        if self.next_button.isEnabled():
+            self._show(self.index + 1)
 
     def _use(self, *_) -> None:
         if self.busy or not self.results:

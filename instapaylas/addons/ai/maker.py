@@ -127,11 +127,12 @@ class AiMaker:
             shape = image.width / image.height
             nearest = min(("4:5", "1:1"), key=lambda r: abs(shape - RATIOS[r][0] / RATIOS[r][1]))
             recipe = replace(Recipe(), feed=Crop(nearest))
-            raw.replace(source)
+            # Önce kayıt, sonra ad: program arada kapanırsa ".yeni" kalır ve açılışta kurtarılır.
+            path = self.store.add(render(image, recipe, "feed"), source, recipe)
             try:
-                path = self.store.add(render(image, recipe, "feed"), source, recipe)
-            except BaseException:
-                source.replace(raw)
+                raw.replace(source)
+            except OSError:
+                self.store.delete(path)
                 raise
         except (OSError, EditError):
             raise AiError("Görsel kaydedilemedi; diskte yer olduğunu kontrol et.") from None
@@ -144,20 +145,29 @@ class AiMaker:
         except OSError:
             pass
 
+    def _used(self) -> set[Path] | None:
+        """Hazırlanan görsellerin kaynakları; biri bile okunamazsa None."""
+        try:
+            return {Path(json.loads(note.read_text(encoding="utf-8"))["source"])
+                    for note in self.store.root.glob("*.json")}
+        except (OSError, ValueError, KeyError, TypeError):
+            return None
+
     def clean(self) -> int:
         """Açılışta: yarıda kalan sonuçları kurtarır (sayısını döndürür), kullanılmayan kaynakları siler."""
-        saved = 0
+        saved, used = 0, self._used()
         for raw in sorted(self.root.glob(f"*{FRESH}")):
+            source = raw.with_name(raw.name.replace(FRESH, ".jpg"))
             try:
-                self.keep(raw)
-                saved += 1
-            except AiError:
+                if used is not None and source in used:
+                    raw.replace(source)  # kaydı yazılmış, yalnızca adı değişmemiş
+                else:
+                    self.keep(raw)
+                    saved += 1
+            except (AiError, OSError):
                 log.warning("Yarıda kalan sonuç kurtarılamadı: %s", raw.name)
-        used = set()
-        try:
-            for note in self.store.root.glob("*.json"):
-                used.add(Path(json.loads(note.read_text(encoding="utf-8"))["source"]))
-        except (OSError, ValueError, KeyError, TypeError):
+        used = self._used()
+        if used is None:
             return saved  # hangisi kullanılıyor belli değil: hiçbiri silinmez
         for path in self.root.glob("*.jpg"):
             if path not in used and not path.name.endswith(FRESH):

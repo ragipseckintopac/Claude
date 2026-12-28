@@ -37,6 +37,13 @@ kapatılınca küçülme, bekleyen plan varken Windows'u kapatma, programı ikin
 Yapay zekâda **hiçbir firma gerçek anahtarla denenmedi**; istek biçimleri firmaların belgesinden yazıldı ve sahte
 cevaplarla sınandı. İlk gerçek denemeyi kullanıcı yapacak. Bilgisayarda kesme gerçek modelle denendi.
 
+Yapay zekâda ertelenen küçükler:
+
+- Çok dar çekilmiş fotoğrafta kabarık saçın ya da ince ayrıntının bir kısmı kesilebilir (aracın sınırı).
+- Disk tam dolarsa ücreti ödenmiş görsel kaydedilemez; kullanıcıya söylenir ama görsel kurtarılamaz.
+- `ai.json` bozulursa hesap listesi uyarısız boşalır; anahtarlar kasada durur, hesap yeniden eklenir.
+- Saatin yanındaki simge yoksa kapatma sorusu iki kez çıkabilir.
+
 Ekran görüntüleri `docs/tasarim/` klasöründe:
 - `uygulama-gunduz.png`
 - `uygulama-gece.png`

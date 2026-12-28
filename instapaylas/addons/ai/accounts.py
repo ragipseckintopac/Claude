@@ -6,8 +6,10 @@ from .. import vault as vault_module
 from ..vault import VaultError
 from .cutout import AiError
 
+NAMES = {"google": "Google Gemini", "openai": "OpenAI", "openrouter": "OpenRouter", "cloudflare": "Cloudflare"}
 FIRMS = ("google", "openai", "openrouter", "cloudflare")
 FREE = "free"
+STARTS = {"google": ("AIza", "AQ."), "openai": ("sk-",), "openrouter": ("sk-or-",)}
 
 
 def clean(key: str) -> str:
@@ -42,6 +44,21 @@ class AiAccounts:
             firm: {k: v for k, v in settings.items() if isinstance(v, str)}
             for firm, settings in raw.items() if firm in FIRMS and isinstance(settings, dict)}
         self._selected = data.get("selected")
+        self.foreign_keys = set  # programın başka işteki (Windsor) anahtarları; install.py bağlar
+
+    def refuse(self, firm: str, key: str) -> str:
+        """Bu anahtar bu firmaya gönderilmemeliyse nedeni; uygunsa boş."""
+        key, known = clean(key), detect(key)
+        if key in self.foreign_keys():
+            return "Bu, Instagram paylaşımı için kullandığın anahtar. Buraya yapay zekâ firmasının anahtarı gerekiyor."
+        if known and known != firm:
+            return f"Bu bir {NAMES[known]} anahtarı; {NAMES[firm]} olarak kaydedilemez."
+        starts = STARTS.get(firm)
+        fits = key.startswith(starts) if starts else not key.startswith(("sk-", "AIza", "AQ."))
+        if not fits or key.startswith("sk-ant-"):
+            return (f"Bu, {NAMES[firm]} anahtarına benzemiyor; yabancı birine gitmesin diye denenmedi. "
+                    "Doğru sayfadan yeniden kopyala.")
+        return ""
 
     def list(self) -> list[str]:
         return list(self._accounts)

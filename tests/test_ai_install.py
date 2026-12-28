@@ -211,3 +211,32 @@ def test_broken_ai_leaves_studio_and_plans(win, monkeypatch):
     assert addons.install_addons(win) == ["yapay_zeka"]
     assert win.studio_page.tools.ai_button.isHidden() and win.planner is not None
     assert win.close()
+
+
+def test_reopening_during_free_job_promises_nothing(ai, images, qtbot, monkeypatch):
+    go = threading.Event()
+    monkeypatch.setattr(ai.maker, "make", lambda r: go.wait(4) and (_ for _ in ()).throw(AiError("x")))
+    monkeypatch.setattr(ai.maker.cut, "ready", lambda: True)
+    ai.page.open_path(images(1)[0])
+    ai.page.tools.ai_button.click()
+    ai.dialog.choose_provider("free")
+    ai.dialog.make_button.click()
+    ai.dialog.cancel_button.click()
+    ai.page.tools.ai_button.click()
+    assert ai.page.notice.text() and "Hazırladıklarım" not in ai.page.notice.text()
+    go.set()
+    qtbot.waitUntil(lambda: ai.dialog is None)
+
+
+def test_hidden_dialog_comes_back(ai, images):
+    ai.page.open_path(images(1)[0])
+    ai.page.tools.ai_button.click()
+    d = ai.dialog
+    d.hide()  # pencere saatin yanına küçülünce olan
+    ai.page.tools.ai_button.click()
+    assert ai.dialog is d and d.isVisible()
+    d.reject()
+
+
+def test_windsor_keys_are_foreign(ai):
+    assert ai.accounts.refuse("cloudflare", "KEY")

@@ -16,11 +16,11 @@ import requests
 from PIL import Image, ImageOps
 from urllib3.exceptions import NewConnectionError
 
+from .accounts import NAMES
 from .cutout import AiError
 
 log = logging.getLogger(__name__)
 
-NAMES = {"google": "Google Gemini", "openai": "OpenAI", "openrouter": "OpenRouter", "cloudflare": "Cloudflare"}
 KEY_PAGES = {
     "google": "https://aistudio.google.com/apikey",
     "openai": "https://platform.openai.com/api-keys",

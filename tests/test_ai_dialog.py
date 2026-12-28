@@ -304,7 +304,7 @@ def test_released_after_closing(open_dialog, maker, qtbot):
 
 def test_unreadable_photo_is_told(open_dialog, tmp_path):
     bad = tmp_path / "bozuk.jpg"
-    bad.write_text("x")
+    bad.write_text("x", encoding="utf-8")
     d = open_dialog(bad)
     assert "açılamadı" in d.message_label.text() and not d.make_button.isEnabled()
 
@@ -324,3 +324,31 @@ def test_fits_small_screen_and_long_error(open_dialog, maker, qtbot):
         assert need.width() <= 1100 and max(need.height(), d.layout().minimumHeightForWidth(d.width())) <= 640
     finally:
         app.setFont(font)
+
+
+def test_arrows_cannot_change_choice_while_saving(open_dialog, maker, qtbot, monkeypatch):
+    d = open_dialog()
+    d.choose_provider("google")
+    run(qtbot, d)
+    run(qtbot, d)
+    go, keep = threading.Event(), maker.keep
+    monkeypatch.setattr(maker, "keep", lambda raw: go.wait(3) and keep(raw))
+    d.use_button.click()
+    assert not d.previous_button.isEnabled()
+    d._previous()
+    go.set()
+    qtbot.waitUntil(lambda: bool(d.got_used and d.got_kept))
+    assert d.got_used != d.got_kept and len(maker.store.list()) == 2 and left() == []
+
+
+def test_arrows_work_again_after_failed_save(open_dialog, maker, qtbot, monkeypatch):
+    d = open_dialog()
+    run(qtbot, d)
+    run(qtbot, d)
+
+    def fail(raw):
+        raise AiError("yer yok")
+    monkeypatch.setattr(maker, "keep", fail)
+    d.use_button.click()
+    qtbot.waitUntil(lambda: not d.busy)
+    assert d.previous_button.isEnabled() and not d.next_button.isEnabled()

@@ -12,6 +12,8 @@ from .worker import Task
 
 STILL = "Önceki görsel hâlâ hazırlanıyor. Bitince Hazırladıklarım'a konacak."
 
+STOPPING = "Vazgeçtiğin iş birazdan durur. Sonra yeniden dene."
+
 
 def ask_leave(parent) -> bool:
     box = QMessageBox(
@@ -32,10 +34,19 @@ class AiHelper(QObject):
         self.window_ = window
         self.page = window.studio_page
         self.accounts = AiAccounts()
+        self.accounts.foreign_keys = self._posting_keys
         self.maker = AiMaker(self.accounts, StudioStore())
         self.dialog: AiDialog | None = None
         self._leaving = False
         self._cleaning: Task | None = None
+
+    def _posting_keys(self) -> set[str]:
+        """Instagram paylaşım anahtarları: bir yapay zekâ firmasına asla gönderilmez."""
+        keys = {self.window_.config.api_key}
+        manager = getattr(self.window_, "profile_manager", None)
+        if manager is not None:
+            keys |= {manager.key_for(p) for p in manager.store.list()}
+        return keys - {"", None}
 
     def start(self) -> None:
         self.page.tools.ai_button.clicked.connect(self.open)
@@ -64,7 +75,12 @@ class AiHelper(QObject):
         if s.photo is None or self.window_._busy or self.page.rendering:
             return
         if self.dialog is not None:
-            self.page._note(STILL)
+            if not self.dialog.closed:  # pencere saatin yanına küçülünce gizlenmişti
+                self.dialog.show()
+                self.dialog.raise_()
+                return
+            paid = self.dialog.paying or any(m.paid for m in self.dialog.results)
+            self.page._note(STILL if paid else STOPPING)
             return
         s.commit()
         d = self.dialog = AiDialog(self.maker, s.photo, s.recipe.turns, self.window_)
