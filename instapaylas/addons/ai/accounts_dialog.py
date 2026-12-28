@@ -27,7 +27,7 @@ STEPS = {
                "Anahtarı kopyalayıp aşağıya yapıştır."),
     "openrouter": ("Hesap aç ve Credits bölümünden bakiye ekle.", "Create key'e bas.",
                    "Anahtarı kopyalayıp aşağıya yapıştır."),
-    "cloudflare": ("Ücretsiz hesap aç; kart istenmez.",
+    "cloudflare": ("Ücretsiz hesap aç.",
                    "Use REST API'ye, ardından Create a Workers AI API Token'a bas ve anahtarı kopyala.",
                    "Aynı sayfadaki Account ID'yi de kopyala; ikisini aşağıya yapıştır."),
 }
@@ -137,6 +137,7 @@ class AccountsDialog(QDialog):
                        self.message_label):
             col.addWidget(widget)
         col.addWidget(_label("Anahtar bu bilgisayarın güvenli kasasında saklanır. Deneme ücretsizdir."))
+        col.addStretch(1)
         col.addLayout(buttons)
 
         self.key_edit.textChanged.connect(self._key_changed)

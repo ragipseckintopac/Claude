@@ -67,6 +67,25 @@ bir klasöre alabilirsin; hikâyeyi Instagram'a telefondan kendin yüklersin.
 - Eski ekrana **Klasik görünüm** ile dönersin, oradan **Stüdyo** ile geri gelirsin. Yarım işin ikisinde de
   aynıdır. Ekranı 1180 pikselden dar bilgisayarlarda program klasik görünümle açılır.
 
+## Yapay zekâ ile hazırla
+
+1. Stüdyoda bir ürün fotoğrafı aç, araç çubuğundaki **Yapay zekâ**'ya bas.
+2. Sahneyi ve boyutu seç, **Hazırla**'ya bas. Sonuç aslıyla yan yana gelir: **Kullan**, **Yeniden dene** ya da **Vazgeç**.
+3. **Kullan** dersen görsel stüdyoda açılır; yazısını ekler, sonra gönderiye katarsın.
+
+| Yol | Ücret | Fotoğraf nereye gider |
+|---|---|---|
+| Stüdyo fonları | Ücretsiz, hesap gerekmez. İlk kullanımda 178 MB'lık kesme aracı iner | Bilgisayarından çıkmaz |
+| Butik içi, Sokak gibi sahneler, ücretsiz Cloudflare hesabıyla | Ücretsiz, günlük sınırı var | Çıkmaz; Cloudflare yalnızca boş sahneyi çizer |
+| Google Gemini, OpenAI | Görsel başına yaklaşık 5 sent | Seçtiğin firmaya |
+| OpenRouter | Seçtiğin modele göre | OpenRouter'a ve modelin firmasına |
+
+- Hesabı pencerenin içindeki **Hesaplar…** ile eklersin; anahtarı yapıştırınca firması tanınır. ChatGPT Plus ya da
+  Gemini aboneliği doğrudan kullanılamaz, aynı hesapla ayrı bir anahtar alınır.
+- Program hiçbir hatada kendiliğinden yeniden denemez. "Ücret yazılmış olabilir" derse önce firmanın sayfasına bak.
+- Ürünün rengini ve desenini aslıyla karşılaştır: ücretli modeller küçük ayrıntıları değiştirebilir.
+- Başkasının fotoğrafını yapay zekâyla değiştirmek telif iznini gereksiz kılmaz.
+
 ## Planla
 
 1. Stüdyoda gönderini hazırla, **Planla**'ya bas, gün ve saati seç.

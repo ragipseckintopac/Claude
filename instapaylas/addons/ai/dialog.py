@@ -62,8 +62,10 @@ class ImagePane(QWidget):
         p = QPainter(self)
         p.setRenderHints(QPainter.Antialiasing | QPainter.SmoothPixmapTransform)
         path = QPainterPath()
-        path.addRoundedRect(QRectF(self.rect()), 14, 14)
+        path.addRoundedRect(QRectF(self.rect()).adjusted(.5, .5, -.5, -.5), 14, 14)
         p.fillPath(path, QColor(COLORS["soft"]))
+        p.setPen(QColor(COLORS["line"]))
+        p.drawPath(path)
         if self.image is None:
             p.setPen(QColor(COLORS["muted"]))
             p.drawText(self.rect().adjusted(16, 16, -16, -16), Qt.AlignCenter | Qt.TextWordWrap, self._empty)

@@ -49,11 +49,21 @@ jobs:
           .\kontrol\StudyoKontrol.exe
           if ($LASTEXITCODE -ne 0) { exit 1 }
 
+      - name: Ürün kesmeyi derlenmiş programda dene
+        shell: bash
+        run: |
+          pyinstaller --noconfirm --onefile --name KesmeKontrol --distpath kontrol --add-data "instapaylas/addons/studio/assets:instapaylas/addons/studio/assets" -p . scripts/kesme_kontrol.py
+          ./kontrol/KesmeKontrol
+
       - name: Mac uygulamasını oluştur
         if: runner.os == 'macOS'
         run: |
           pyinstaller --noconfirm --windowed --name InstagramPaylas --add-data "instapaylas/addons/studio/assets:instapaylas/addons/studio/assets" -p . instapaylas/__main__.py
           cd dist && ditto -c -k --keepParent InstagramPaylas.app InstagramPaylas-Mac.zip
+
+      - name: Dosya boyutunu yaz
+        shell: bash
+        run: du -sh dist/*
 
       - uses: actions/upload-artifact@v4
         with:

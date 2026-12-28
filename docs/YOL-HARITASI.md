@@ -1,6 +1,6 @@
 # Yol Haritası ve Kaldığımız Yer
 
-Son güncelleme: 2026-12-25
+Son güncelleme: 2026-12-28
 
 ## Bitenler
 
@@ -13,13 +13,12 @@ Son güncelleme: 2026-12-25
 | 5 | Kişiselleştirme: hesap profilleri, kurulum sihirbazı, hesap seçici, güvenli anahtar kasası (ticari planın 1. aşaması) | `…/2026-12-24-kisisellestirme-design.md` |
 | 6 | Stüdyo görünümü: klasör, düzenleme, stiller, şablonlar, gönderi ve hikâye önizlemesi, profil fotoğrafı, altı renk paleti | `…/2026-12-25-studyo-gorunumu-design.md` |
 | 7 | Planla: saatinde paylaşma, Planlananlar listesi, saatin yanında çalışma, programın tek kopyası | `…/2026-12-25-planla-design.md` |
+| 8 | Yapay zekâ ile hazırla: ürünü yeni sahneye taşıma; ücretsiz yol (bilgisayarda kesme) ve Google, OpenAI, OpenRouter, Cloudflare hesapları | `…/2026-12-28-yapay-zeka-design.md` |
 
 ### Sırada (kullanıcıyla konuşulan sıra)
 
 1. **Planla'nın devamı:** program kapalıyken Windows bildirimi (kullanıcı istemişti) ve Windows açılınca kendiliğinden başlama.
-2. **Yapay zekâ ile hazırla (sıradaki iş, planı hazır):** Google, OpenAI, OpenRouter ya da ücretsiz yol. Tasarım ve plan:
-   `docs/superpowers/specs/2026-12-28-yapay-zeka-design.md`, `docs/superpowers/plans/2026-12-28-yapay-zeka.md`
-3. Sonra: son gönderilerim bölümü, hikâyeyi doğrudan paylaşma (Windsor `create_story`), HEIC desteği.
+2. Sonra: son gönderilerim bölümü, hikâyeyi doğrudan paylaşma (Windsor `create_story`), HEIC desteği.
 
 - Çalışma dalı: `claude/serene-wozniak-i51tm9`. Kullanıcı ana dala almak yerine dalı olduğu gibi bırakmayı seçti.
 - Son başarılı derleme: https://github.com/ragipseckintopac/Claude/actions/runs/51869191419 (Artifacts kısmında).
@@ -35,6 +34,9 @@ Planla'da ertelenen küçükler (hiçbiri iki kez paylaşıma yol açmaz):
 Gerçek Windows'ta kullanıcının deneyeceği (burada denenemez): saatin yanındaki simge ve bildirimler, pencere
 kapatılınca küçülme, bekleyen plan varken Windows'u kapatma, programı ikinci kez açma, uykudan uyanma.
 
+Yapay zekâda **hiçbir firma gerçek anahtarla denenmedi**; istek biçimleri firmaların belgesinden yazıldı ve sahte
+cevaplarla sınandı. İlk gerçek denemeyi kullanıcı yapacak. Bilgisayarda kesme gerçek modelle denendi.
+
 Ekran görüntüleri `docs/tasarim/` klasöründe:
 - `uygulama-gunduz.png`
 - `uygulama-gece.png`
@@ -46,6 +48,7 @@ Ekran görüntüleri `docs/tasarim/` klasöründe:
 - `hesaplar-gunduz.png`, `hesaplar-gece.png`
 - `studyo-gunduz.png`, `studyo-gece.png`
 - `planla-gunduz.png`, `planla-gece.png`, `planlananlar-gunduz.png`, `planlananlar-gece.png`
+- `yapay-zeka-gunduz.png`, `yapay-zeka-gece.png`
 
 ## Kullanıcının kararı: planlama böyle çalışacak
 

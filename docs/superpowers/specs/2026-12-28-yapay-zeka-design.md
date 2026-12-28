@@ -67,14 +67,15 @@ Yapay zekâ ile hazırla
 - **Kullan:** sonuç *Hazırladıklarım*'a düşer ve tuvalde açılır; yazı, kırpma, stil sonradan değiştirilebilir.
   Gönderiye girmesi için kullanıcı yine "Gönderiye ekle"ye basar.
 - Açık fotoğrafın tamamı, yönü düzeltilmiş hâliyle gider; yazı, stil ve kırpma gitmez. Giden fotoğraf pencerede görünür.
-- Ücretsizken Not kapalıdır (kullanılmaz); hesap gerektiren sahneler nedeniyle birlikte kapalı görünür.
+- Ücretsizken Not kapalıdır (kullanılmaz); hesap gerektiren sahne seçilince eksik olan yazar ve Hazırla kapanır.
 - Sonucun altında: "Ürünün rengini ve desenini aslıyla karşılaştır."
 
 ## Kurallar
 
 - Bir basış bir istektir. Hiçbir hatada kendiliğinden yeniden denenmez.
 - Cevabı belirsiz hatada (zaman aşımı, kopma, 5xx) "Ücret yazılmış olabilir; hesabından kontrol et" denir.
-- Gelen sonuç gösterilmeden önce diske yazılır. Pencere istek sürerken kapanırsa sonuç *Hazırladıklarım*'a konur.
+- Gelen sonuç gösterilmeden önce diske yazılır. Pencere kapanınca kullanılmayan ücretli
+  sonuçlar *Hazırladıklarım*'a konur, ücretsizler silinir. Program yarıda kapanırsa sonuç açılışta kurtarılır.
 - Anahtarlar işletim sisteminin kasasında durur; dosyaya, günlüğe, hata metnine girmez. Anahtar adreste değil
   başlıkta gider. Ham ağ hatası gösterilmez.
 - Model isteminde ürünün, desenin, rengin ve varsa kişinin yüzünün, bedeninin değiştirilmemesi istenir.
