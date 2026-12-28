@@ -108,7 +108,9 @@ class AiHelper(QObject):
         self._leaving = False
 
 
-def install(window) -> AiHelper:
+def install(window) -> AiHelper | None:
+    if getattr(window, "studio_page", None) is None:
+        return None  # stüdyo kurulamadıysa bağlanacak yer yok; ayrıca hata sayılmaz
     helper = AiHelper(window)
     helper.start()
     window.ai_helper = helper
