@@ -244,3 +244,63 @@ def test_openrouter_models_that_take_photos():
     assert [x.id for x in models] == ["google/gemini-nano-banana-3", "b/foto"]  # önerilen başta
     assert models[0].name == "GOOGLE/GEMINI-NANO-BANANA-3"
     assert models[0].ratios == ("1:1", "4:5", "9:16") and models[1].ratios == ()
+
+
+# --- fotoğrafsız çizim ---
+OPENAI_NEW = "https://api.openai.com/v1/images/generations"
+NEW_URLS = {**URLS, "openai": OPENAI_NEW}
+
+
+def paint(firm, **kw):
+    return services.draw_image(firm, KEY, "istem", "9:16", requests.Session(), **kw)
+
+
+@responses.activate
+@pytest.mark.parametrize("firm", URLS)
+def test_draw_image_requests(firm):
+    responses.post(NEW_URLS[firm], json=good(firm))
+    out = paint(firm, **({"model": "x/y", "send_ratio": True} if firm == "openrouter" else {}))
+    assert out.image.getpixel((5, 5))[0] > 200
+    r = only_call()
+    body = json.loads(r.body)
+    assert not {"input_references", "image", "images"} & set(body) and "inlineData" not in str(body)
+    if firm == "google":
+        assert r.headers["x-goog-api-key"] == KEY
+        assert body["contents"] == [{"parts": [{"text": "istem"}]}]
+        assert body["generationConfig"]["imageConfig"]["aspectRatio"] == "9:16"
+    else:
+        assert r.headers["Authorization"] == f"Bearer {KEY}"
+    if firm == "openai":
+        assert body == {"model": "gpt-image-2.6-sunburst", "prompt": "istem", "quality": "high",
+                        "size": "1008x1792", "output_format": "jpeg"}
+    if firm == "openrouter":
+        assert (body["model"], body["aspect_ratio"], out.cost) == ("x/y", "9:16", .04)
+
+
+@responses.activate
+@pytest.mark.parametrize("firm", URLS)
+@pytest.mark.parametrize("answer", [
+    {"status": 401}, {"status": 402}, {"status": 429}, {"status": 500}, {"status": 200, "body": "bozuk"},
+    {"status": 200, "json": [1]}, {"body": requests.ReadTimeout(KEY)}])
+def test_draw_image_errors_match_edit(firm, answer):
+    responses.post(NEW_URLS[firm], **answer)
+    if firm == "openai":
+        responses.post(OPENAI, **answer)
+    errors = []
+    for call in (paint, edit):
+        with pytest.raises(AiError) as e:
+            call(firm)
+        errors.append((str(e.value), e.value.unsure))
+    assert errors[0] == errors[1]
+    assert KEY not in errors[0][0]
+
+
+@responses.activate
+def test_refused_drawing_does_not_talk_about_a_photo():
+    responses.post(GOOGLE, json={"candidates": []})
+    responses.post(OPENAI_NEW, json={"error": {"code": "moderation_blocked"}}, status=400)
+    responses.post(ROUTER, json={}, status=418)
+    for firm in URLS:
+        with pytest.raises(AiError) as e:
+            paint(firm)
+        assert "fotoğraf" not in str(e.value)

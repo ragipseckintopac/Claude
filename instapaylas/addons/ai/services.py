@@ -40,6 +40,7 @@ EDIT_URLS = {
     "openai": "https://api.openai.com/v1/images/edits",
     "openrouter": f"{ROUTER_BASE}/images",
 }
+DRAW_URLS = {**EDIT_URLS, "openai": "https://api.openai.com/v1/images/generations"}
 ROUTER_MODEL = "openai/gpt-image-2.6-sunburst"  # liste okunamazsa
 OPENAI_SIZES = {"4:5": "1024x1280", "1:1": "1024x1024", "9:16": "1008x1792"}
 # 512'lik dört kareye sığar: günlük ücretsiz hak yaklaşık 90 sahneye yeter.
@@ -48,6 +49,7 @@ TIMEOUT = (15, 300)
 MAX_PIXELS = 60_000_000
 
 NOT_DONE = "Firma bu fotoğrafı işlemedi; güvenlik kuralına takılmış olabilir. Başka bir fotoğraf ya da sahne dene."
+NOT_DRAWN = "Firma bu görseli çizmedi; güvenlik kuralına takılmış olabilir. Başka bir konu dene."
 NO_MONEY = "Hesabında bakiye kalmamış ya da harcama sınırın dolmuş. Firmanın sayfasından bakiye ekle."
 
 
@@ -107,7 +109,7 @@ def _marks(data: dict) -> str:
     return str({k: data.get(k) for k in ("error", "errors")})
 
 
-def _refuse(firm: str, resp: requests.Response, paid: bool) -> None:
+def _refuse(firm: str, resp: requests.Response, paid: bool, refused: str = NOT_DONE) -> None:
     code = resp.status_code
     if code == 200:
         return
@@ -125,7 +127,7 @@ def _refuse(firm: str, resp: requests.Response, paid: bool) -> None:
     if firm == "google" and "FAILED_PRECONDITION" in marks:
         raise AiError("Google bu hesapta faturalandırma istiyor: aistudio.google.com üzerinden aç.")
     if "moderation_blocked" in marks:
-        raise AiError(NOT_DONE)
+        raise AiError(refused)
     if "3036" in marks:
         raise AiError("Bugünkü ücretsiz hak bitti; yarın yenilenir. Stüdyo fonları sınırsız kullanılabilir.")
     if code == 429:
@@ -133,7 +135,8 @@ def _refuse(firm: str, resp: requests.Response, paid: bool) -> None:
                       "Biraz bekle ya da hesabını kontrol et.")
     if code == 404:
         raise AiError("Firma bu modeli bulamadı. Hesaplar'dan başka bir model seç ya da programı güncelle.")
-    raise AiError(f"{NAMES[firm]} isteği kabul etmedi ({code}). Başka bir fotoğraf ya da sahne dene.")
+    raise AiError(f"{NAMES[firm]} isteği kabul etmedi ({code}). "
+                  + ("Başka bir fotoğraf ya da sahne dene." if refused == NOT_DONE else "Başka bir konu dene."))
 
 
 def _decode(text) -> Image.Image | None:
@@ -187,7 +190,31 @@ def edit_photo(firm: str, key: str, jpeg: bytes, prompt: str, ratio: str, sessio
         if send_ratio:
             body["aspect_ratio"] = ratio
         resp = _send(session, "POST", url, key, paid=True, json=body)
-    _refuse(firm, resp, paid=True)
+    return _result(firm, resp, NOT_DONE)
+
+
+def draw_image(firm: str, key: str, prompt: str, ratio: str, session, model: str = "",
+               send_ratio: bool = False) -> Result:
+    """Yalnızca tarifle görsel çizdirir; fotoğraf gönderilmez. ÜCRETLİ: her çağrı tek istektir."""
+    header = "Authorization"
+    if firm == "google":
+        header = "x-goog-api-key"
+        body = {"contents": [{"parts": [{"text": prompt}]}],
+                "generationConfig": {"responseModalities": ["TEXT", "IMAGE"],
+                                     "imageConfig": {"aspectRatio": ratio, "imageSize": "2K"}}}
+    elif firm == "openai":
+        body = {"model": "gpt-image-2.6-sunburst", "prompt": prompt, "quality": "high",
+                "size": OPENAI_SIZES[ratio], "output_format": "jpeg"}
+    else:
+        body = {"model": model or ROUTER_MODEL, "prompt": f"{prompt} Output aspect ratio: {ratio}."}
+        if send_ratio:
+            body["aspect_ratio"] = ratio
+    resp = _send(session, "POST", DRAW_URLS[firm], key, header, paid=True, json=body)
+    return _result(firm, resp, NOT_DRAWN)
+
+
+def _result(firm: str, resp: requests.Response, refused: str) -> Result:
+    _refuse(firm, resp, paid=True, refused=refused)
     try:
         data = resp.json()
     except ValueError:
@@ -199,7 +226,7 @@ def edit_photo(firm: str, key: str, jpeg: bytes, prompt: str, ratio: str, sessio
     else:
         found = next((d["b64_json"] for d in _dicts(data.get("data")) if d.get("b64_json")), None)
     if not found:
-        raise AiError(NOT_DONE)
+        raise AiError(refused)
     usage = data.get("usage")
     cost = usage.get("cost") if firm == "openrouter" and isinstance(usage, dict) else None
     return Result(_image(found, paid=True), float(cost) if isinstance(cost, (int, float)) else None)
