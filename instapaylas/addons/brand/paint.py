@@ -8,7 +8,7 @@ from __future__ import annotations
 import unicodedata
 
 import numpy as np
-from PIL import Image, ImageFilter
+from PIL import Image, ImageDraw, ImageFilter
 from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QBrush, QColor, QFont, QImage, QPainter, QPainterPath, QTransform
 
@@ -81,6 +81,20 @@ class Canvas:
         p.fillPath(path, shade)
         p.end()
 
+    def veil(self, boxes: list[QRectF], color: str) -> None:
+        """Arka plan görselini hafifçe, yazıların altında ise neredeyse tümüyle örter; kenarı yumuşaktır."""
+        small, soft = 8, 22
+        size = tuple(n // small for n in self.size)
+        mask = Image.new("L", size, 0)
+        pen = ImageDraw.Draw(mask)
+        for b in boxes:
+            around = b.adjusted(-2.4 * soft, -2.4 * soft, 2.4 * soft, 2.4 * soft)
+            pen.rounded_rectangle([v / small for v in around.getCoords()], 40 / small, fill=255)
+        mask = mask.filter(ImageFilter.GaussianBlur(soft / small)).point(lambda a: 40 + a * 0.75)
+        shade = Image.new("RGBA", size, color)
+        shade.putalpha(mask)
+        self._paste(shade, self.rect)
+
     def outline(self, path: QPainterPath, color: str, width: float) -> None:
         p = QPainter(self.image)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
@@ -116,21 +130,23 @@ class Canvas:
         return [colors[edge], colors[-1 - edge]]
 
     # --- yazı ---
-    def text(self, text: str, box: QRectF, style: str, role: str, colors, max_px: float, min_px: float = 30,
-             align=Qt.AlignmentFlag.AlignCenter, lines: int = 2, upper: bool = False, spacing: float = 0,
-             name: str = "yazı") -> QRectF:
+    def shape(self, text: str, width: float, height: float, style: str, role: str, max_px: float,
+              min_px: float = 30, align=Qt.AlignmentFlag.AlignCenter, lines: int = 2, upper: bool = False,
+              spacing: float = 0) -> tuple[QPainterPath, float] | None:
+        """Yazının sol üstü (0, 0) olan yolu ve boyu; yazılacak bir şey yoksa None."""
         words = printable(unicodedata.normalize("NFC", text)).split()
         if not words:
-            return QRectF()
+            return None
         if upper:
             words = [tr_upper(w) for w in words]
         f = font(style, role, REFERENCE)
         if spacing:
             f.setLetterSpacing(QFont.SpacingType.PercentageSpacing, 100 + spacing)
-        paths, k = self._arrange(words, f, box, STEP[role] * REFERENCE, max_px / REFERENCE, lines)
+        paths, k = self._arrange(words, f, width, height, STEP[role] * REFERENCE, max_px / REFERENCE, lines)
         if k * REFERENCE < min_px:
             raise DoesNotFit(text)
         whole = QPainterPath()
+        whole.setFillRule(Qt.FillRule.WindingFill)  # harf parçaları üst üste binince delik kalmasın
         widest = max(p.boundingRect().width() for p in paths)
         for i, path in enumerate(paths):
             r = path.boundingRect()
@@ -139,19 +155,31 @@ class Canvas:
                 else free / 2
             whole.addPath(path.translated(shift - r.left(), i * STEP[role] * REFERENCE))
         whole = QTransform.fromScale(k, k).map(whole)
-        r = whole.boundingRect()
+        return whole.translated(-whole.boundingRect().topLeft()), k * REFERENCE
+
+    def write(self, path: QPainterPath, x: float, y: float, px: float, colors, name: str = "yazı") -> QRectF:
+        path = path.translated(QPointF(x, y))
+        r = path.boundingRect()
+        self.fill(path, readable(self.grounds(r), colors, 3 if px >= LARGE else 4.5))
+        self.boxes.append((name, r))
+        return r
+
+    def text(self, text: str, box: QRectF, style: str, role: str, colors, max_px: float, min_px: float = 30,
+             align=Qt.AlignmentFlag.AlignCenter, lines: int = 2, upper: bool = False, spacing: float = 0,
+             name: str = "yazı") -> QRectF:
+        shaped = self.shape(text, box.width(), box.height(), style, role, max_px, min_px, align, lines, upper, spacing)
+        if shaped is None:
+            return QRectF()
+        path, px = shaped
+        r = path.boundingRect()
         x = box.left() if align & Qt.AlignmentFlag.AlignLeft else box.right() - r.width() \
             if align & Qt.AlignmentFlag.AlignRight else box.center().x() - r.width() / 2
         y = box.top() if align & Qt.AlignmentFlag.AlignTop else box.bottom() - r.height() \
             if align & Qt.AlignmentFlag.AlignBottom else box.center().y() - r.height() / 2
-        whole.translate(QPointF(x, y) - r.topLeft())
-        r = whole.boundingRect()
-        self.fill(whole, readable(self.grounds(r), colors, 3 if k * REFERENCE >= LARGE else 4.5))
-        self.boxes.append((name, r))
-        return r
+        return self.write(path, x, y, px, colors, name)
 
     @staticmethod
-    def _arrange(words, f: QFont, box: QRectF, step: float, biggest: float, lines: int):
+    def _arrange(words, f: QFont, width: float, room: float, step: float, biggest: float, lines: int):
         """Satırlara en büyük yazıyı veren bölünüş; eşitse az satır."""
         cache: dict[tuple[int, int], QPainterPath] = {}
 
@@ -174,7 +202,7 @@ class Canvas:
                 parts = [path(a, b) for a, b in zip((0, *ends), ends)]
                 rects = [p.boundingRect() for p in parts]
                 height = (count - 1) * step + rects[-1].bottom() - rects[0].top()
-                k = min(box.width() / max(1, max(r.width() for r in rects)), box.height() / max(1, height), biggest)
+                k = min(width / max(1, max(r.width() for r in rects)), room / max(1, height), biggest)
                 if k > scale * (1.12 if count > len(best) else 1.0) + 1e-9:
                     best, scale = parts, k
         return best, scale

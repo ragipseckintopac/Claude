@@ -168,3 +168,10 @@ def test_framed_photo_fills_its_frame(qapp, shape):
 def test_image_round_trip(qapp):
     img = Image.linear_gradient("L").resize((37, 21)).convert("RGB")  # satır sonu dolgusu olan genişlik
     assert to_pil(to_qimage(img)).tobytes() == img.tobytes()
+
+
+def test_overlapping_strokes_have_no_holes(qapp):
+    """Jost'ta 4 ve 7 gibi harfler üst üste binen parçalardan oluşuyor."""
+    c = white()
+    path, _ = c.shape("749", 900, 500, "modern", "display", 400)
+    assert path.fillRule() == Qt.WindingFill
