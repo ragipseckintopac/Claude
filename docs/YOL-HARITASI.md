@@ -18,7 +18,7 @@ Son güncelleme: 2026-12-28
 ### Sırada (kullanıcıyla konuşulan sıra)
 
 0. **Paylaşım hazırla (marka kimliğiyle), şu anki iş:** logo, renk, yazı tipi ve mesajdan hazır tasarımlar.
-   Tasarım: `docs/superpowers/specs/2026-12-28-marka-paylasimi-design.md` (onay bekliyor)
+   Tasarım: `docs/superpowers/specs/2026-12-28-marka-paylasimi-design.md`, plan: `docs/superpowers/plans/2026-12-28-marka-paylasimi.md`
 1. **Planla'nın devamı:** program kapalıyken Windows bildirimi (kullanıcı istemişti) ve Windows açılınca kendiliğinden başlama.
 2. Sonra: son gönderilerim bölümü, hikâyeyi doğrudan paylaşma (Windsor `create_story`), HEIC desteği.
 

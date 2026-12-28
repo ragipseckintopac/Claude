@@ -1,6 +1,6 @@
 # Paylaşım hazırla (marka kimliğiyle): tasarım
 
-Durum: yön ve örnek görseller kullanıcıya 2026-12-28'de gösterildi, "Bu yönde devam et" dendi. Bu belge onay bekliyor.
+Durum: yön ve örnek görseller kullanıcıya 2026-12-28'de gösterildi, "Bu yönde devam et" dendi. Tasarım aynı gün onaylandı.
 
 ## Amaç
 
