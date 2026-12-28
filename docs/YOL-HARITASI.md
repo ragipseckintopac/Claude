@@ -21,7 +21,7 @@ Son güncelleme: 2026-12-28
 2. Sonra: son gönderilerim bölümü, hikâyeyi doğrudan paylaşma (Windsor `create_story`), HEIC desteği.
 
 - Çalışma dalı: `claude/serene-wozniak-i51tm9`. Kullanıcı ana dala almak yerine dalı olduğu gibi bırakmayı seçti.
-- Son başarılı derleme: https://github.com/ragipseckintopac/Claude/actions/runs/51869191419 (Artifacts kısmında).
+- Son başarılı derleme: https://github.com/ragipseckintopac/Claude/actions/runs/52289767449 (Artifacts kısmında).
 - Ticari plan ve sıradaki aşamalar: `docs/TICARI-PLAN.md`.
 
 Planla'da ertelenen küçükler (hiçbiri iki kez paylaşıma yol açmaz):
