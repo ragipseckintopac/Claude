@@ -17,12 +17,12 @@ Son güncelleme: 2026-12-25
 ### Sırada (kullanıcıyla konuşulan sıra)
 
 1. **Planla'nın devamı:** program kapalıyken Windows bildirimi (kullanıcı istemişti) ve Windows açılınca kendiliğinden başlama.
-2. **Yapay zekâ ile dönüştür:** Gemini, kullanıcının kendi anahtarıyla (görsel başına ücretli). Güncel fiyat ve
-   API belgesi henüz doğrulanmadı.
+2. **Yapay zekâ ile hazırla (sıradaki iş, planı hazır):** Google, OpenAI, OpenRouter ya da ücretsiz yol. Tasarım ve plan:
+   `docs/superpowers/specs/2026-12-28-yapay-zeka-design.md`, `docs/superpowers/plans/2026-12-28-yapay-zeka.md`
 3. Sonra: son gönderilerim bölümü, hikâyeyi doğrudan paylaşma (Windsor `create_story`), HEIC desteği.
 
 - Çalışma dalı: `claude/serene-wozniak-i51tm9`. Kullanıcı ana dala almak yerine dalı olduğu gibi bırakmayı seçti.
-- Son başarılı derleme: https://github.com/ragipseckintopac/Claude/actions/runs/51851176601 (Artifacts kısmında).
+- Son başarılı derleme: https://github.com/ragipseckintopac/Claude/actions/runs/51869191419 (Artifacts kısmında).
 - Ticari plan ve sıradaki aşamalar: `docs/TICARI-PLAN.md`.
 
 Planla'da ertelenen küçükler (hiçbiri iki kez paylaşıma yol açmaz):
