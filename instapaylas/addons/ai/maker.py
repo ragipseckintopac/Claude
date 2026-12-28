@@ -41,6 +41,7 @@ class Request:
 class Made:
     raw: Path
     cost: float | None = None
+    paid: bool = False
 
 
 class AiMaker:
@@ -92,7 +93,7 @@ class AiMaker:
         except OSError:
             text = "Görsel hazırlandı ama diske yazılamadı; diskte yer aç."
             raise AiError(text + (" Ücret yazılmış olabilir." if paid else ""), unsure=paid) from None
-        return Made(raw, cost)
+        return Made(raw, cost, paid)
 
     def _paid(self, request: Request, photo: Image.Image) -> tuple[Image.Image, float | None]:
         firm, options = request.provider, {}
