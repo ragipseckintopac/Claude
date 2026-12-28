@@ -1,6 +1,7 @@
 """Paylaşım hazırla penceresi: mesajı yaz, dört tasarımdan birini seç, kullan."""
 from __future__ import annotations
 
+import unicodedata
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -27,7 +28,7 @@ from .backdrop import Backdrops
 from .kit import Brand
 from .layouts import LOGO_PLACES, Layout, Post, choices, draw
 from .message import TOPICS, Lines, split
-from .paint import STORY, DoesNotFit, to_pil
+from .paint import STORY, DoesNotFit, plain, to_pil
 
 PHOTO_SIDE = 1600
 PREVIEW = 900  # önizleme görselinin yüksekliği
@@ -45,6 +46,10 @@ class _Drawn:
     number: int
     tiles: dict[str, QImage | None]  # sığmayan tasarımda None
     story: QImage | None
+
+
+def plain_spaces(text: str) -> str:
+    return " ".join(unicodedata.normalize("NFC", text).split())
 
 
 def _small(key: str, brand: Brand, post: Post, kind: str) -> QImage | None:
@@ -307,8 +312,12 @@ class PostDialog(QDialog):
         return self._chosen if self._chosen in keys else keys[0]
 
     def _written(self) -> bool:
-        p = self.post()
-        return any((p.lines.top, p.lines.big, p.lines.bottom, p.note, p.price))
+        return self.post().written()
+
+    def _drops(self) -> bool:
+        """Yazılanın bir kısmı (emoji gibi) görsele konamıyor."""
+        return any(plain(e.text()) != plain_spaces(e.text())
+                   for e in (*self.line_edits, self.price_edit, self.note_edit))
 
     def set_brand(self, brand: Brand) -> None:
         self.brand = brand
@@ -443,7 +452,8 @@ class PostDialog(QDialog):
         self.feed_pane.set_image(feed, shorten)
         self.story_pane.set_image(drawn.story, shorten)
         hint = ("Mesajını yaz." if not self._written() else shorten if not self._fits
-                else "" if self._story_fits else "Yazı hikâyeye sığmadı. Mesajı kısalt.")
+                else "Yazı hikâyeye sığmadı. Mesajı kısalt." if not self._story_fits
+                else "Emoji ve özel işaretler görsele konmaz; açıklamana yazabilirsin." if self._drops() else "")
         if hint or self.note_label.text() == self._hint:
             self.show_note(hint)
         self._hint = hint

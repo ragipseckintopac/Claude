@@ -95,6 +95,11 @@ class BrandHelper(QObject):
         if self.window_._busy or self.page.rendering:
             self.page._note("Süren iş bitince yeniden dene.")
             return
+        if self._account != active_account(self.window_)[0]:
+            # Gizlenmiş pencere başka hesabın markasını taşıyor: kapanır, süren ücretli iş yine de tamamlanır.
+            for dialog in (self.brand_dialog, self.dialog):
+                if dialog is not None:
+                    dialog.reject()
         for dialog in (self.brand_dialog, self.dialog):
             if dialog is not None and dialog.isHidden() and not getattr(dialog, "closed", False):
                 dialog.show()  # pencere saatin yanına küçülünce gizlenmişti

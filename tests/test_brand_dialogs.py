@@ -512,3 +512,23 @@ def test_free_drawing_is_not_paying(qtbot, open_dialog, paints, monkeypatch):
     paints.go.clear()
     d.paint_button.click()
     assert d.painting and not d.paying and not d.paint_button.isEnabled()
+
+
+def test_emoji_only_cannot_be_used_and_dropping_is_told(qtbot, open_dialog):
+    d = open_dialog()
+    d.message_edit.setText("🎉🎉")
+    settle(qtbot, d)
+    assert not d.use_button.isEnabled() and "Mesajını yaz" in shown(d)
+    d.message_edit.setText("Yeni geldi 🎉")
+    settle(qtbot, d)
+    assert d.use_button.isEnabled() and "Emoji" in shown(d)
+    d.message_edit.setText("Yeni geldi")
+    settle(qtbot, d)
+    assert "Emoji" not in shown(d)
+
+
+def test_emoji_only_name_is_not_a_name(qtbot, brand_dialog):
+    d = brand_dialog()
+    d.name_edit.setText("🎉")
+    d.save_button.click()
+    assert "Mağaza adını yaz" in shown(d) and not d.got

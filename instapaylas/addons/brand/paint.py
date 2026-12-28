@@ -26,6 +26,11 @@ STEP = {"display": 1.04, "body": 1.26}
 LARGE = 72  # bu boydan büyük yazıda 3'lük karşıtlık yeterli sayılır (WCAG)
 
 
+def plain(text: str) -> str:
+    """Yazı tiplerinin çizebildiği hâl: emoji ve fazla boşluk yok."""
+    return " ".join(printable(unicodedata.normalize("NFC", text)).split())
+
+
 class DoesNotFit(Exception):
     """Yazı okunur boyda kutusuna sığmıyor."""
 
@@ -135,7 +140,7 @@ class Canvas:
               min_px: float = 30, align=Qt.AlignmentFlag.AlignCenter, lines: int = 2, upper: bool = False,
               spacing: float = 0) -> tuple[QPainterPath, float] | None:
         """Yazının sol üstü (0, 0) olan yolu ve boyu; yazılacak bir şey yoksa None."""
-        words = printable(unicodedata.normalize("NFC", text)).split()
+        words = plain(text).split()
         if not words:
             return None
         if upper:
@@ -218,17 +223,23 @@ class Canvas:
             img = img.convert("RGBA")
         except (OSError, ValueError, SyntaxError):  # dosya silinmiş ya da bozulmuş: mağaza adı yazılır
             return self.logo(replace(brand, logo=None), box, align)
-        pixels = np.asarray(img.resize((32, 32))).reshape(-1, 4)
-        solid = pixels[pixels[:, 3] > 128][:, :3]
-        own_ground = len(solid) > 0.97 * len(pixels)  # kendi zemini olan kare logo
+        # Renkler az sayıda kutuya toplanır; ince çizgi küçülünce soluklaşır ama yok sayılmaz.
+        pixels = np.asarray(img.resize((128, 128))).reshape(-1, 4)
+        own_ground = (pixels[:, 3] > 128).mean() > 0.97  # kendi zemini olan kare logo
+        weights: dict[tuple, int] = {}
+        for *color, alpha in pixels[pixels[:, 3] > 40].tolist():
+            tone = tuple(v // 16 * 17 for v in color)
+            weights[tone] = weights.get(tone, 0) + alpha
+        total = sum(weights.values()) or 1
 
         def lost(grounds) -> float:
             """Zeminde kaybolan logo piksellerinin payı."""
-            return float(np.mean([min(contrast(to_hex(c), g) for g in grounds) < 1.7 for c in solid] or [0]))
-        behind = self.grounds(box)
-        plate = None
-        if not own_ground and lost(behind) > 0.3:
-            plate = min((brand.light, brand.dark, "#ffffff", "#000000"), key=lambda c: round(lost([c]), 1))
+            return sum(n for tone, n in weights.items()
+                       if min(contrast(to_hex(tone), g) for g in grounds) < 1.7) / total
+        plate, now = None, 0 if own_ground else lost(self.grounds(box))
+        if now > 0.06:
+            best = min((brand.light, brand.dark, "#ffffff", "#000000"), key=lambda c: round(lost([c]), 2))
+            plate = best if lost([best]) < 0.7 * now else None
         pad = 0.12 * min(box.width(), box.height()) if plate else 0
         room = box.adjusted(pad, pad, -pad, -pad)
         k = min(room.width() / img.width, room.height() / img.height)

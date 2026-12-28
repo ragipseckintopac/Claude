@@ -15,7 +15,7 @@ from PySide6.QtGui import QPainterPath, QTransform
 
 from .kit import Brand, rgb, to_hex
 from .message import Lines
-from .paint import FEED, STORY, Canvas, DoesNotFit
+from .paint import FEED, STORY, Canvas, DoesNotFit, plain
 
 LOGO_PLACES = {"auto": "Kendiliğinden", "ust_sol": "Üst sol", "ust_orta": "Üst orta", "ust_sag": "Üst sağ",
                "alt_orta": "Alt orta"}
@@ -35,6 +35,16 @@ class Post:
     logo_place: str = "auto"
     swap: int = 0  # renklerin dağılımı: 0, 1, 2
     backdrop: Image.Image | None = None
+
+    def tidy(self) -> "Post":
+        """Çizilecek hâl: emoji yok, mesajdaki fiyat ikinci kez yazılmaz."""
+        lines = Lines(plain(self.lines.top), plain(self.lines.big), plain(self.lines.bottom))
+        price = plain(self.price)
+        return replace(self, lines=lines, note=plain(self.note), price="" if price == lines.big else price)
+
+    def written(self) -> bool:
+        p = self.tidy()
+        return any((p.lines.top, p.lines.big, p.lines.bottom, p.note, p.price))
 
 
 @dataclass(frozen=True)
@@ -70,6 +80,7 @@ class Item:
     spacing: float = 0
     pop: bool = False
     name: str = "yazı"
+    slot: str = ""  # hangi satır: üst, vurgu, alt, fiyat, not
 
 
 class _Design:
@@ -113,11 +124,11 @@ class _Design:
     def items(self, big: float, price: bool = True) -> list[Item]:
         p = self.post
         return [i for i in (
-            Item(p.lines.top, "body", 62, lines=3),
-            Item(p.lines.big, "display", big, lines=3, pop=True, name="vurgu"),
-            Item(p.lines.bottom, "body", 62, lines=3),
-            Item(p.price if price else "", "display", 96, lines=1, name="fiyat"),
-            Item(p.note, "body", 42),
+            Item(p.lines.top, "body", 62, lines=3, slot="üst"),
+            Item(p.lines.big, "display", big, lines=3, pop=True, name="vurgu", slot="vurgu"),
+            Item(p.lines.bottom, "body", 62, lines=3, slot="alt"),
+            Item(p.price if price else "", "display", 96, lines=1, name="fiyat", slot="fiyat"),
+            Item(p.note, "body", 42, slot="not"),
         ) if i.text.strip()]
 
     def stack(self, box: QRectF, items: list[Item], align=CENTER, seat: float = 0.5, style: str = "") -> QRectF:
@@ -202,7 +213,7 @@ def _rakam(d: _Design) -> None:
     c, p = d.canvas, d.post
     room = d.frame("alt_orta")
     items = d.items(620)
-    head = [i for i in items if i.name == "vurgu" or i.text == p.lines.top][:2]
+    head = [i for i in items if i.slot in ("üst", "vurgu")]
     foot = [i for i in items if i not in head]
     if foot:
         low = d.stack(QRectF(room.left(), room.bottom() - room.height() * 0.24, room.width(), room.height() * 0.24),
@@ -214,7 +225,8 @@ def _rakam(d: _Design) -> None:
         top = room.top()
     else:
         big = next((b for n, b in c.boxes if n == "vurgu"), None)
-        top = big.bottom() - 0.22 * big.height() if big is not None else high.bottom() + GAP
+        # Kesilmiş ürün rakamın önünde durur; çerçeveli fotoğraf yazıyı kapatmasın diye altından başlar.
+        top = big.bottom() - 0.22 * big.height() if big is not None and p.cut else high.bottom() + GAP
     box = QRectF(room.left() + 60, top, room.width() - 120, room.bottom() - top)
     c.photo(p.product, box if p.cut else _framed(p.product, box), p.cut, "kemer")
 
@@ -276,7 +288,7 @@ def _dergi(d: _Design) -> None:
     if items:
         high = room.height() * (0.36 if len(items) < 4 else 0.5)
         band = QRectF(room.left(), room.bottom() - high, room.width(), high)
-        left = [i for i in items if i.name == "vurgu" or i.text == p.lines.top]
+        left = [i for i in items if i.slot in ("üst", "vurgu")]
         right = [i for i in items if i not in left]
         if left and right:
             half = band.width() * 0.54
@@ -357,8 +369,7 @@ def _serit(d: _Design) -> None:
     c = d.canvas
     room = d.frame("ust_sol", LEFT)
     items = d.items(480)
-    foot = [i for i in items if i.text in (d.post.price, d.post.note)] or \
-           [i for i in items if i.text == d.post.lines.bottom]
+    foot = [i for i in items if i.slot in ("fiyat", "not")] or [i for i in items if i.slot == "alt"]
     head = [i for i in items if i not in foot]
     if not foot:
         d.stack(room, head, LEFT)
@@ -377,6 +388,8 @@ _DRAW = {"rakam": _rakam, "vitrin": _vitrin, "dergi": _dergi, "fiyat": _fiyat, "
 
 
 def draw(key: str, brand: Brand, post: Post, kind: str) -> Canvas:
+    post = post.tidy()
+    brand = replace(brand, name=plain(brand.name), line=plain(brand.line))
     try:
         design = _Design(key, brand, post, kind)
         _DRAW[key](design)

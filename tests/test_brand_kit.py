@@ -164,3 +164,35 @@ def test_broken_brand_file_is_ignored():
     assert store.get("a").logo is None
     file.write_text("{bozuk", encoding="utf-8")
     assert store.get("a") is None
+
+
+def test_ring_and_spiral_logos_open_quickly():
+    import math
+    import time
+    img = Image.new("RGB", (1024, 1024), "white")
+    g = ImageDraw.Draw(img)
+    points = [(512 + (t / 9) * math.cos(t / 57), 512 + (t / 9) * math.sin(t / 57)) for t in range(0, 4300, 3)]
+    g.line(points, fill="#43132f", width=6)
+    for r in range(20, 480, 26):  # iç içe, birbirine açılan yaylar
+        g.arc((512 - r, 512 - r, 512 + r, 512 + r), r, r + 330, fill="#43132f", width=5)
+    begin = time.perf_counter()
+    out = plain_background(img)
+    assert time.perf_counter() - begin < 3
+    assert out is not None and (out.getchannel("A").getextrema() == (0, 255))
+
+
+def test_reached_matches_simple_flood():
+    import numpy as np
+
+    from instapaylas.addons.brand.kit import _reached
+    free = np.random.default_rng(3).random((60, 47)) < .62
+    seen, todo = np.zeros_like(free), [(y, x) for y in range(60) for x in range(47)
+                                       if free[y, x] and (y in (0, 59) or x in (0, 46))]
+    while todo:
+        y, x = todo.pop()
+        if 0 <= y < 60 and 0 <= x < 47 and free[y, x] and not seen[y, x]:
+            seen[y, x] = True
+            todo += [(y + 1, x), (y - 1, x), (y, x + 1), (y, x - 1)]
+    assert (_reached(free) == seen).all()
+    for flat in (np.ones((9, 9), bool), np.zeros((9, 9), bool)):
+        assert (_reached(flat) == flat).all()

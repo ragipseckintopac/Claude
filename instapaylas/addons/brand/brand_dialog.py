@@ -15,7 +15,7 @@ from . import fonts
 from .kit import Brand, BrandStore, open_logo, plain_background, suggest_colors
 from .layouts import Post, draw
 from .message import TOPICS
-from .paint import DoesNotFit
+from .paint import DoesNotFit, plain
 
 COLOR_NAMES = {"dark": "Koyu renk", "light": "Açık renk", "accent": "Vurgu rengi"}
 FILES = "Görseller (*.png *.jpg *.jpeg *.webp)"
@@ -231,7 +231,7 @@ class BrandDialog(QDialog):
 
     def _save(self, *_) -> None:
         self._error("")
-        if not self.brand().name and self._logo() is None:
+        if not plain(self.brand().name) and self._logo() is None:
             self._error("Mağaza adını yaz ya da logo seç.")
             return
         try:

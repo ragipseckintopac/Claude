@@ -175,3 +175,39 @@ def test_overlapping_strokes_have_no_holes(qapp):
     c = white()
     path, _ = c.shape("749", 900, 500, "modern", "display", 400)
     assert path.fillRule() == Qt.WindingFill
+
+
+# --- inceleme bulguları: açık zeminde kaybolan logolar ---
+def contrast_seen(c, box, share):
+    """Logonun kapladığı yerde, zeminden belirgin ayrışan piksellerin payı yeterli mi?"""
+    data = np.asarray(to_pil(c.image).convert("L")).astype(int)
+    part = data[int(box.top()):int(box.bottom()), int(box.left()):int(box.right())]
+    return (part < 170).mean() > share
+
+
+def test_thin_white_logo_gets_a_plate(qapp):
+    img = Image.new("RGBA", (1000, 1000), (255, 255, 255, 0))
+    ImageDraw.Draw(img).ellipse((100, 100, 900, 900), outline="white", width=10)
+    c = Canvas(FEED, "#fff7f4")
+    box = c.logo(Brand("x", logo=img), QRectF(100, 100, 330, 120))
+    assert contrast_seen(c, box, .5)
+
+
+def test_small_white_name_under_emblem_gets_a_plate(qapp):
+    img = Image.new("RGBA", (600, 600), (255, 255, 255, 0))
+    g = ImageDraw.Draw(img)
+    g.ellipse((100, 20, 500, 420), fill="#c8102e")
+    for x in range(100, 500, 60):
+        g.rectangle((x, 470, x + 30, 530), fill="white")
+    c = Canvas(FEED, "#fff7f4")
+    c.logo(Brand("x", logo=img), QRectF(100, 100, 330, 120))
+    below = np.asarray(to_pil(c.image).convert("L")).astype(int)[192:196, 230:300]
+    assert below.max() - below.min() > 100
+
+
+def test_visible_logo_gets_no_plate(qapp):
+    img = Image.new("RGBA", (400, 400), (0, 0, 0, 0))
+    ImageDraw.Draw(img).ellipse((40, 40, 360, 360), fill="#43132f")
+    c = Canvas(FEED, "#fff7f4")
+    c.logo(Brand("x", logo=img), QRectF(100, 100, 330, 120))
+    assert ink(c, (255, 247, 244))[3] <= 210

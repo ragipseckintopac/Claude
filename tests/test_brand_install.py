@@ -27,6 +27,7 @@ def surroundings(monkeypatch, client):
     monkeypatch.setattr(studio_install, "screen_area", lambda w: QRect(0, 0, 1920, 1080))
     monkeypatch.setattr(runner_mod, "client_for", lambda w, p: client)
     monkeypatch.setattr(QApplication, "quit", lambda *a: None)
+    monkeypatch.setattr(mod, "ask_leave", lambda parent: True)  # soru penceresi testi bekletmesin
     monkeypatch.setattr(tray_mod, "ask_quit", lambda parent, n: True)
 
 
@@ -256,3 +257,36 @@ def test_brand_files_hold_no_key(helper, qtbot, gate):
     for path in data_dir().rglob("*.json"):
         assert "AIzaX" not in path.read_text(encoding="utf-8")
     assert json.loads(next(BrandStore().root.glob("*/brand.json")).read_text(encoding="utf-8"))["name"]
+
+
+@pytest.mark.parametrize("which", ["paylaşım", "marka"])
+def test_hidden_window_of_other_account_is_not_shown(helper, win, qtbot, which):
+    m = win.profile_manager
+    first = m.store.active().id
+    old = open_post(qtbot, helper)
+    if which == "marka":
+        old.brand_button.click()
+        helper.brand_dialog.hide()
+    old.hide()
+    second = m.store.add("Beta", "beta", "222")
+    m.save_key(second.id, "K2")
+    m.apply()
+    helper.brands.save(second.id, Brand("Beta Butik"))
+    helper.page.post_button.click()
+    assert helper.dialog is not old and helper.dialog.brand.name == "Beta Butik" and helper.brand_dialog is None
+    assert helper.brands.get(first) == BRAND
+
+
+def test_other_account_waits_for_running_drawing(helper, win, qtbot, gate):
+    old = open_post(qtbot, helper)
+    gate.clear()
+    old.paint_button.click()
+    old.hide()
+    m = win.profile_manager
+    m.save_key(m.store.add("Beta", "beta", "222").id, "K2")
+    m.apply()
+    helper.page.post_button.click()
+    assert old.isHidden() and old.closed and "çiziliyor" in helper.page.notice.text()
+    gate.set()
+    qtbot.waitUntil(lambda: helper.dialog is None)
+    assert gate.calls == 1 and len(helper.backdrops.list()) == 1

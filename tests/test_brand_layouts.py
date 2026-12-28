@@ -207,3 +207,32 @@ def test_backdrop_stays_visible_and_logo_undimmed(qapp):
     for key in KEYS:
         data = pixels(draw(key, SECKIN, post(key, backdrop=red), "feed"))
         assert (data[:, :, 1] > data[:, :, 0] + 90).mean() > 0.12, key
+
+
+# --- inceleme bulguları ---
+@pytest.mark.parametrize("key", KEYS)
+@pytest.mark.parametrize("cut", [True, False])
+def test_emoji_only_is_like_nothing_written(qapp, key, cut):
+    brand = Brand("Seçkin", line="🎉")
+    odd = post(key, cut=cut, lines=Lines("🎉", "🎉🎉", " 💃 "), note="🎁", price="💸")
+    none = post(key, cut=cut, lines=Lines("", "", ""), note="", price="")
+    assert not odd.written()
+    a, b = draw(key, brand, odd, "feed"), draw(key, Brand("Seçkin"), none, "feed")
+    assert a.boxes == b.boxes and a.image == b.image
+
+
+@pytest.mark.parametrize("key", KEYS)
+def test_price_in_message_too_is_shown_once_and_fits(qapp, key):
+    c = draw(key, Brand("Seçkin"), post(key, lines=Lines("Keten elbise", "749 ₺", ""), note="", price="749 ₺"), "feed")
+    assert len(named(c, "vurgu")) == 1 and not named(c, "fiyat")
+
+
+def test_same_text_in_two_lines_fits(qapp):
+    draw("serit", Brand("Seçkin"), post("serit", lines=Lines("", "Yeni", ""), note="Yeni", price=""), "feed")
+
+
+@pytest.mark.parametrize("kind", ["feed", "story"])
+def test_uncut_photo_does_not_cover_the_big_text(qapp, kind):
+    c = draw("rakam", Brand("Seçkin"), post("rakam", cut=False), kind)
+    big, photo = named(c, "vurgu")[0], named(c, "ürün")[0]
+    assert not big.intersects(photo)

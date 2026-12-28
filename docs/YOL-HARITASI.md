@@ -50,6 +50,11 @@ Paylaşım hazırla'da ertelenen küçükler:
 - Hazır tasarım stüdyoda açılınca hikâye önizlemesi yanlardan kırpar; doğru hikâye pencerenin kendi düğmesinden çıkar.
 - Çizilen arka planlar listeden silinemiyor ve bütün hesaplarda ortak görünüyor.
 - Cloudflare günlük sınır mesajı stüdyo fonlarından söz ediyor; bu pencerede yersiz.
+- Çok geniş logo küçük kalıyor; 16 bit gri PNG logo beyaz kutu olarak açılıyor.
+- Kesme aracı inmişse ürün hep kesiliyor; kesimi beğenmeyen, fonlu fotoğrafa dönemiyor.
+- Hesap eklenmeden girilen marka, hesap eklenince yeniden soruluyor.
+- Windows'ta logo o an okunuyorsa kayıtta yanlışlıkla disk uyarısı çıkabilir; yeniden denemek yeter.
+- Çizim hata verirse o sırada bekleyen yeni çizim başlamıyor (gerçek girdiyle görülmedi).
 
 Ekran görüntüleri `docs/tasarim/` klasöründe:
 - `uygulama-gunduz.png`

@@ -109,19 +109,38 @@ def open_logo(path: Path) -> Image.Image:
 
 
 def _reached(free: np.ndarray) -> np.ndarray:
-    """Kenardan başlayıp yalnızca boş piksellerden geçerek ulaşılan yerler."""
-    seen = np.zeros_like(free)
-    seen[[0, -1]], seen[:, [0, -1]] = free[[0, -1]], free[:, [0, -1]]
-    before = -1
-    while (now := int(seen.sum())) != before:
-        before = now
-        for turn in range(4):  # her yönde, engele kadar bütün satırı bir kerede doldurur
-            f, s = np.rot90(free, turn), np.rot90(seen, turn)
-            steps = np.arange(f.shape[1])
-            last_seen = np.maximum.accumulate(np.where(s, steps, -1), axis=1)
-            last_wall = np.maximum.accumulate(np.where(f, -1, steps), axis=1)
-            seen = np.rot90(s | (f & (last_seen > last_wall)), -turn)
-    return seen
+    """Kenardan başlayıp yalnızca boş piksellerden geçerek ulaşılan yerler.
+
+    Boş pikseller satır satır şeritlere ayrılır, birbirine değen şeritler aynı kümeye toplanır. Süre logonun
+    biçimine bağlı değildir: iç içe halka ve sarmalda da kısa sürer.
+    """
+    height, width = free.shape
+    wide = width + 1  # satır sonuna duvar: şeritler alt satıra taşmaz
+    flat = np.zeros((height, wide), dtype=np.int8)
+    flat[:, :width] = free
+    steps = np.diff(flat.ravel(), prepend=0, append=0)
+    start, end = np.nonzero(steps == 1)[0], np.nonzero(steps == -1)[0]
+    if not len(start):
+        return np.zeros_like(free)
+    first = np.searchsorted(end, start - wide, side="right")  # üst satırda değen ilk ve son şerit
+    count = np.maximum(np.searchsorted(start, end - wide, side="left") - first, 0)
+    below = np.repeat(np.arange(len(start)), count)
+    above = np.repeat(first - np.cumsum(count) + count, count) + np.arange(len(below))
+    group = np.arange(len(start))
+    while (group[below] != group[above]).any():
+        a, b = group[below], group[above]
+        low = np.minimum(a, b)
+        np.minimum.at(group, a, low)
+        np.minimum.at(group, b, low)
+        while (group[group] != group).any():
+            group = group[group]
+    row, left = start // wide, start % wide
+    edge = (row == 0) | (row == height - 1) | (left == 0) | (end % wide == width)
+    good = np.isin(group, group[edge])
+    marks = np.zeros(height * wide + 1, dtype=np.int32)
+    marks[start[good]] += 1
+    marks[end[good]] -= 1
+    return np.cumsum(marks)[:-1].reshape(height, wide)[:, :width] > 0
 
 
 def plain_background(img: Image.Image) -> Image.Image | None:
