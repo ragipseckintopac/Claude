@@ -33,7 +33,7 @@ jobs:
 
       - name: Windows programını oluştur
         if: runner.os == 'Windows'
-        run: pyinstaller --noconfirm --noconsole --onefile --name InstagramPaylas --add-data "instapaylas/addons/studio/assets:instapaylas/addons/studio/assets" -p . instapaylas/__main__.py
+        run: pyinstaller --noconfirm --noconsole --onefile --name InstagramPaylas --add-data "instapaylas/addons/studio/assets:instapaylas/addons/studio/assets" --add-data "instapaylas/addons/brand/assets:instapaylas/addons/brand/assets" -p . instapaylas/__main__.py
 
       - name: Anahtar kasasını derlenmiş programda dene
         if: runner.os == 'Windows'
@@ -49,6 +49,13 @@ jobs:
           .\kontrol\StudyoKontrol.exe
           if ($LASTEXITCODE -ne 0) { exit 1 }
 
+      - name: Marka tasarımlarını derlenmiş programda dene
+        if: runner.os == 'Windows'
+        run: |
+          pyinstaller --noconfirm --onefile --name MarkaKontrol --distpath kontrol --add-data "instapaylas/addons/studio/assets:instapaylas/addons/studio/assets" --add-data "instapaylas/addons/brand/assets:instapaylas/addons/brand/assets" -p . scripts/marka_kontrol.py
+          .\kontrol\MarkaKontrol.exe
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
       - name: Ürün kesmeyi derlenmiş programda dene
         shell: bash
         run: |
@@ -58,7 +65,7 @@ jobs:
       - name: Mac uygulamasını oluştur
         if: runner.os == 'macOS'
         run: |
-          pyinstaller --noconfirm --windowed --name InstagramPaylas --add-data "instapaylas/addons/studio/assets:instapaylas/addons/studio/assets" -p . instapaylas/__main__.py
+          pyinstaller --noconfirm --windowed --name InstagramPaylas --add-data "instapaylas/addons/studio/assets:instapaylas/addons/studio/assets" --add-data "instapaylas/addons/brand/assets:instapaylas/addons/brand/assets" -p . instapaylas/__main__.py
           cd dist && ditto -c -k --keepParent InstagramPaylas.app InstagramPaylas-Mac.zip
 
       - name: Dosya boyutunu yaz

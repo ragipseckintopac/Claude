@@ -223,7 +223,9 @@ class StudioPage(QWidget):
         self.plans_button.hide()
         self.classic_button = QPushButton("Klasik görünüm")
         self.classic_button.clicked.connect(self.classic_requested)
-        for b in (self.history_button, self.plans_button, self.classic_button):
+        self.post_button = QPushButton("Paylaşım hazırla")  # marka eklentisi gösterir
+        self.post_button.hide()
+        for b in (self.post_button, self.history_button, self.plans_button, self.classic_button):
             b.setObjectName("navButton")
             b.setCursor(Qt.PointingHandCursor)
 
@@ -262,7 +264,7 @@ class StudioPage(QWidget):
         row.addWidget(self.avatar_button)
         row.addLayout(names)
         row.addSpacing(22)
-        for b in (here, self.history_button, self.plans_button, self.classic_button):
+        for b in (here, self.post_button, self.history_button, self.plans_button, self.classic_button):
             row.addWidget(b)
         row.addStretch(1)
         for b in (self.account_button, self.palette_button, self.theme_button, self.settings_button):

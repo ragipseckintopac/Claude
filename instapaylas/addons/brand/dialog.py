@@ -119,7 +119,7 @@ class PostDialog(QDialog):
         super().__init__(parent)
         fonts.load()
         self.brand, self.store, self.cut, self.backdrops = brand, store, cut, backdrops
-        self.closed = False
+        self.closed = self.painted_late = self._paid = False
         self.jobs: dict[str, Task] = {}  # sürenler: çiz, foto, kes, indir, zemin, kaydet, hikâye
         self._number = 0  # son istenen çizim
         self._chosen = ""
@@ -207,6 +207,7 @@ class PostDialog(QDialog):
                              row(self.firm_combo, self.paint_button, self.accounts_button))):
             head = _label()
             head.setText(title)
+            self.paint_title = head  # sonuncusu
             form.addWidget(head)
             form.addLayout(item)
             form.addSpacing(3)
@@ -285,6 +286,10 @@ class PostDialog(QDialog):
     @property
     def paying(self) -> bool:
         """Ücreti olan bir istek sürüyor."""
+        return self.painting and self._paid
+
+    @property
+    def painting(self) -> bool:
         return "zemin" in self.jobs
 
     def topic(self):
@@ -331,12 +336,14 @@ class PostDialog(QDialog):
         firm = self.firm_combo.currentData()
         self.firm_combo.setVisible(firm is not None)
         self.paint_button.setVisible(firm is not None)
-        self.paint_button.setEnabled(not self.paying)
-        self.firm_combo.setEnabled(not self.paying)
-        self.accounts_button.setEnabled(not self.paying and self.backdrops.accounts is not None)
-        self.paint_button.setText("Çiziliyor…" if self.paying else "Çizdir" + SHORT_COST.get(firm, ""))
+        self.paint_button.setEnabled(not self.painting)
+        self.firm_combo.setEnabled(not self.painting)
+        self.accounts_button.setEnabled(not self.painting)
+        for w in (self.accounts_button, self.paint_title):
+            w.setVisible(self.backdrops.accounts is not None)
+        self.paint_button.setText("Çiziliyor…" if self.painting else "Çizdir" + SHORT_COST.get(firm, ""))
         waiting = next((text for key, text in product.items() if key in jobs), "")
-        if self.paying:
+        if self.painting:
             self.info_label.setText("Arka plan çiziliyor; yazmaya devam edebilirsin.")
         else:
             self.info_label.setText(waiting or "Firmaya yalnızca konu ve renklerin gider; mesajın, logon ve ürünün "
@@ -518,6 +525,8 @@ class PostDialog(QDialog):
         number, image, text = result if result is not None else (self._photo_number, None, "Ürün ayrılamadı.")
         if number == self._photo_number:
             self._cut_photo = image
+            if not self.cut.ready():
+                text = "Kesme aracının dosyası bozulmuş. Fonundan ayır'a basınca yeniden indirilir."
             if image is None:
                 self.show_note(f"{text} {FRAMED}")
             self._sync()
@@ -598,14 +607,16 @@ class PostDialog(QDialog):
     def _paint(self, *_) -> None:
         """Bir basış bir istektir; hatada kendiliğinden yeniden denenmez."""
         firm = self.firm_combo.currentData()
-        if self.paying or self.closed or firm is None:
+        if self.painting or self.closed or firm is None:
             return
         self.show_error("")
         topic, brand, backdrops = self.topic(), self.brand, self.backdrops
+        self._paid = firm != "cloudflare"
         self._run("zemin", lambda: backdrops.make(topic, brand, firm), self._painted)
 
     def _painted(self, made, error) -> None:
         if not self._end("zemin"):
+            self.painted_late = error is None
             if error is not None:
                 self.failed.emit(str(error))
             self._settle()  # çizilen görsel diskte; sonraki açılışta listede

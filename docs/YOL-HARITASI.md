@@ -14,11 +14,10 @@ Son güncelleme: 2026-12-28
 | 6 | Stüdyo görünümü: klasör, düzenleme, stiller, şablonlar, gönderi ve hikâye önizlemesi, profil fotoğrafı, altı renk paleti | `…/2026-12-25-studyo-gorunumu-design.md` |
 | 7 | Planla: saatinde paylaşma, Planlananlar listesi, saatin yanında çalışma, programın tek kopyası | `…/2026-12-25-planla-design.md` |
 | 8 | Yapay zekâ ile hazırla: ürünü yeni sahneye taşıma; ücretsiz yol (bilgisayarda kesme) ve Google, OpenAI, OpenRouter, Cloudflare hesapları | `…/2026-12-28-yapay-zeka-design.md` |
+| 9 | Paylaşım hazırla: mesajdan, kendi logosu, renkleri ve yazı tipiyle dört hazır tasarım; isteğe bağlı yapay zekâ arka planı | `…/2026-12-28-marka-paylasimi-design.md` |
 
 ### Sırada (kullanıcıyla konuşulan sıra)
 
-0. **Paylaşım hazırla (marka kimliğiyle), şu anki iş:** logo, renk, yazı tipi ve mesajdan hazır tasarımlar.
-   Tasarım: `docs/superpowers/specs/2026-12-28-marka-paylasimi-design.md`, plan: `docs/superpowers/plans/2026-12-28-marka-paylasimi.md`
 1. **Planla'nın devamı:** program kapalıyken Windows bildirimi (kullanıcı istemişti) ve Windows açılınca kendiliğinden başlama.
 2. Sonra: son gönderilerim bölümü, hikâyeyi doğrudan paylaşma (Windsor `create_story`), HEIC desteği.
 
@@ -46,6 +45,12 @@ Yapay zekâda ertelenen küçükler:
 - `ai.json` bozulursa hesap listesi uyarısız boşalır; anahtarlar kasada durur, hesap yeniden eklenir.
 - Saatin yanındaki simge yoksa kapatma sorusu iki kez çıkabilir.
 
+Paylaşım hazırla'da ertelenen küçükler:
+
+- Hazır tasarım stüdyoda açılınca hikâye önizlemesi yanlardan kırpar; doğru hikâye pencerenin kendi düğmesinden çıkar.
+- Çizilen arka planlar listeden silinemiyor ve bütün hesaplarda ortak görünüyor.
+- Cloudflare günlük sınır mesajı stüdyo fonlarından söz ediyor; bu pencerede yersiz.
+
 Ekran görüntüleri `docs/tasarim/` klasöründe:
 - `uygulama-gunduz.png`
 - `uygulama-gece.png`
@@ -58,6 +63,7 @@ Ekran görüntüleri `docs/tasarim/` klasöründe:
 - `studyo-gunduz.png`, `studyo-gece.png`
 - `planla-gunduz.png`, `planla-gece.png`, `planlananlar-gunduz.png`, `planlananlar-gece.png`
 - `yapay-zeka-gunduz.png`, `yapay-zeka-gece.png`
+- `marka-gunduz.png`, `marka-gece.png`, `paylasim-hazirla-gunduz.png`, `paylasim-hazirla-gece.png`
 
 ## Kullanıcının kararı: planlama böyle çalışacak
 

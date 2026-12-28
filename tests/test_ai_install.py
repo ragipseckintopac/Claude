@@ -79,8 +79,8 @@ def use(qtbot, ai):
     qtbot.waitUntil(lambda: ai.dialog is None)
 
 
-def test_installed_last():
-    assert [n for n, _ in addons.ADDONS][-2:] == ["planla", "yapay_zeka"]
+def test_installed_after_planner():
+    assert [n for n, _ in addons.ADDONS][-3:-1] == ["planla", "yapay_zeka"]
 
 
 def test_button_needs_photo_and_idle(ai, win, images, qtbot):

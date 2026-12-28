@@ -494,3 +494,21 @@ def test_bad_logo_and_disk_error_are_told(qtbot, brand_dialog, tmp_path, monkeyp
     monkeypatch.setattr(d.store, "save", full)
     d.save_button.click()
     assert "kaydedilemedi" in shown(d) and not d.got
+
+
+def test_name_is_needed_without_logo(qtbot, brand_dialog, logo_file):
+    d = brand_dialog()
+    d.name_edit.setText("  ")
+    d.save_button.click()
+    assert "Mağaza adını yaz" in shown(d) and not d.got
+    d.load_logo(logo_file)
+    d.save_button.click()
+    assert len(d.got) == 1
+
+
+def test_free_drawing_is_not_paying(qtbot, open_dialog, paints, monkeypatch):
+    monkeypatch.setattr(paints.accounts, "list", lambda: ["cloudflare"])
+    d = open_dialog()
+    paints.go.clear()
+    d.paint_button.click()
+    assert d.painting and not d.paying and not d.paint_button.isEnabled()

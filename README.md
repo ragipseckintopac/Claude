@@ -67,6 +67,20 @@ bir klasöre alabilirsin; hikâyeyi Instagram'a telefondan kendin yüklersin.
 - Eski ekrana **Klasik görünüm** ile dönersin, oradan **Stüdyo** ile geri gelirsin. Yarım işin ikisinde de
   aynıdır. Ekranı 1180 pikselden dar bilgisayarlarda program klasik görünümle açılır.
 
+## Paylaşım hazırla (kendi markanla)
+
+1. Stüdyoda üstteki **Paylaşım hazırla**'ya bas. İlk seferde marka penceresi açılır: logonu seç, renkler logodan
+   önerilir, yazı tipini ve istersen sabit satırı ("Sipariş için DM") gir. Her Instagram hesabının markası ayrıdır.
+2. Konuyu seç, mesajını yaz. Dört tasarım yazdıkça yenilenir. İstersen ürün fotoğrafı, fiyat ve ek bilgi ekle.
+3. **Kullan** dersen görsel stüdyoda açılır; gönderiye katar, paylaşır ya da planlarsın. **Hikâyeyi bilgisayara
+   kaydet** ayrı bir 9:16 görsel verir. Stüdyodaki hikâye önizlemesi hazır tasarımı yanlardan kırpar, onu kullanma.
+
+- Hesapsız ve ücretsiz çalışır. Ürünü fonundan ayıran araç bir kez iner (178 MB); indirmezsen fotoğraf çerçeve
+  içinde kullanılır.
+- İstersen arka planı yapay zekâ çizer (Google, OpenAI yaklaşık 5 sent; Cloudflare ücretsiz). Firmaya yalnızca konu
+  ve renkler gider; mesajın, logon ve ürünün gitmez. Çizilen arka plan saklanır, yeniden ücret ödemezsin.
+- Programla gelen yazı tipleri ticari kullanıma açıktır (OFL).
+
 ## Yapay zekâ ile hazırla
 
 1. Stüdyoda bir ürün fotoğrafı aç, araç çubuğundaki **Yapay zekâ**'ya bas.

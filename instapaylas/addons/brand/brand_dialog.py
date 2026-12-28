@@ -231,6 +231,9 @@ class BrandDialog(QDialog):
 
     def _save(self, *_) -> None:
         self._error("")
+        if not self.brand().name and self._logo() is None:
+            self._error("Mağaza adını yaz ya da logo seç.")
+            return
         try:
             brand = self.store.save(self.profile_id, self.brand(), logo=self._new_logo(),
                                     keep_logo=self._old_logo is not None)

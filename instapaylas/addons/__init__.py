@@ -49,6 +49,11 @@ def _ai(window):
     return install.install(window)
 
 
+def _brand(window):
+    from .brand import install
+    return install.install(window)
+
+
 ADDONS: list = [
     ("tek_kopya", _single),  # en önce: program zaten açıksa burada kapanır
     ("hesaplar", _profiles),  # taslaktan önce: taslağın açılış mesajının üzerine yazmasın
@@ -58,6 +63,7 @@ ADDONS: list = [
     ("studyo", _studio),  # yukarıdakiler klasik başlığı ve yerleşimi arar
     ("planla", _planner),  # stüdyonun düğmelerine bağlanır, kapanışı ondan önce görür
     ("yapay_zeka", _ai),  # stüdyonun düğmesine ve kapanış sorusuna bağlanır
+    ("marka", _brand),  # yapay zekânın hesaplarını ve kesme aracını kullanır; o yoksa onsuz çalışır
 ]
 
 

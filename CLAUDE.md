@@ -76,7 +76,7 @@ Artifacts bölümünde olur.
 | `instapaylas/addons/profile_wizard.py`, `profile_manage.py` | Kurulum sihirbazı ve hesap yönetimi |
 | `instapaylas/addons/providers/` | Ara programlar. Yeni biri eklenirken `__init__.py`'deki kurallara uyulur |
 | `instapaylas/addons/palettes.py` | Altı renk paleti. `PALETTES` sözlüğünü yerinde günceller (testlerde `conftest.py` geri alır) |
-| `instapaylas/addons/studio/install.py` | Klasik ekranı `QStackedWidget` içine alır, stüdyoyu yanına koyar. Eklentilerde yalnızca `planla` ve `yapay_zeka` bundan sonra gelir |
+| `instapaylas/addons/studio/install.py` | Klasik ekranı `QStackedWidget` içine alır, stüdyoyu yanına koyar. Eklentilerde yalnızca `planla`, `yapay_zeka` ve `marka` bundan sonra gelir |
 | `instapaylas/addons/studio/page.py` | Stüdyo sayfası. `attach` yalnızca `window._refresh` ve `status_label.setText`'i sarar; paylaşım `window._share` ile başlar |
 | `instapaylas/addons/studio/edit.py` | Qt'siz görüntü motoru: `render(foto, tarif, "feed"/"story")`. Tuval, önizleme ve kayıt aynı işlevi kullanır |
 | `instapaylas/addons/studio/session.py`, `canvas.py` | Açık fotoğraf ve geri alma; tuval, araçlar, yazı ve stil paneli |
@@ -89,6 +89,10 @@ Artifacts bölümünde olur.
 | `instapaylas/addons/ai/accounts.py`, `services.py` | Hesaplar (`ai.json`, anahtarlar kasada `ai-<firma>`); Google, OpenAI, OpenRouter, Cloudflare istekleri |
 | `instapaylas/addons/ai/maker.py` | Akış. Ham sonuç `ai/<id>.yeni.jpg`, onaylanınca `<id>.jpg`; açılışta `.yeni` kalanlar kurtarılır |
 | `instapaylas/addons/ai/dialog.py`, `accounts_dialog.py`, `worker.py`, `install.py` | Pencereler, arka plan işi, stüdyoya bağlama (`page.close_guards`) |
+| `instapaylas/addons/brand/fonts.py`, `message.py`, `kit.py` | Yazı tipleri; konu ve mesaj bölme; hesap başına marka (`brands/<profil>/`) |
+| `instapaylas/addons/brand/paint.py`, `layouts.py` | Çizim araçları (`Canvas`) ve sekiz tasarım: `draw(anahtar, marka, Post, "feed"/"story")`. Önizleme ve kayıt aynı işlevi kullanır |
+| `instapaylas/addons/brand/backdrop.py` | Yapay zekâ arka planı (`brand_backdrops/`). İsteğe mesaj, mağaza adı, logo ve ürün girmez |
+| `instapaylas/addons/brand/brand_dialog.py`, `dialog.py`, `install.py` | Marka ve Paylaşım hazırla pencereleri; stüdyoya bağlama, açılış temizliği (`brand_posts/`) |
 
 ## Bilinen tuzaklar
 
@@ -98,6 +102,8 @@ Artifacts bölümünde olur.
 
 - **Stüdyo yazı tipi:** `studio/assets/` PyInstaller'a `--add-data` ile verilir (`build.yml`, `build.sh`,
   `build.bat`). Derlemede `scripts/studyo_kontrol.py` bunu dener.
+- **Marka yazı tipleri:** `brand/assets/` da öyle; `scripts/marka_kontrol.py` dener. `fonts.load()` arka plan çiziminden
+  önce ana iş parçacığında çağrılır.
 - **Hazırlanan görsel güncellenmez, yenisi yazılır:** taslak ve geçmiş eski dosyaya bakıyor olabilir.
 
 - **Satır içi stil taşması:** Bir QLabel'a `setStyleSheet("background: …")` verilirse alt
